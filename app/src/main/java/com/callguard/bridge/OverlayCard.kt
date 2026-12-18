@@ -45,13 +45,16 @@ import kotlin.math.roundToInt
  */
 object OverlayCard {
     private const val DISMISS_MILLIS = 6_000L
-    private const val OTP_CARD_RADIUS_DP = 22f
-    private const val OTP_INSET_DP = 8f
-    private const val OTP_PANEL_RADIUS_DP = 16f
-    private const val OTP_PANEL_PAD_DP = 18f
-    private const val OTP_HEADER_DP = 48f
-    private const val OTP_HEADER_PAD_DP = 26f
-    private const val OTP_BRAND_DP = 13f
+    private const val OTP_CARD_RADIUS_DP = 16f
+    private const val OTP_INSET_DP = 6f
+    private const val OTP_GUTTER_DP = 12f
+    private const val CALL_GUTTER_DP = 16f
+    private const val OTP_PANEL_RADIUS_DP = 12f
+    private const val OTP_PANEL_PAD_DP = 10f
+    private const val OTP_HEADER_DP = 26f
+    private const val OTP_CLOSE_WIDTH_DP = 48f
+    private const val OTP_HEADER_PAD_DP = 18f
+    private const val OTP_BRAND_DP = 10f
     private const val OTP_BRAND_SPACING = 0.06f
     private const val OTP_RULE_DP = 1f
     private const val GLYPH_STROKE_DP = 2.2f
@@ -63,30 +66,28 @@ object OverlayCard {
     private const val PERSON_BODY_TOP = 0.6f
     private const val PERSON_BODY_RIGHT = 0.74f
     private const val PERSON_BODY_ROUND = 0.2f
-    private const val OTP_TIME_SP = 12f
-    private const val OTP_CLOSE_GLYPH_DP = 14f
-    private const val OTP_AVATAR_DP = 40f
-    private const val OTP_AVATAR_GAP_DP = 12f
-    private const val OTP_AVATAR_SP = 17f
-    private const val OTP_NAME_SP = 16f
-    private const val OTP_CODE_GAP_DP = 14f
-    private const val OTP_CODE_SP = 36f
-    private const val OTP_CODE_LONG_SP = 30f
+    private const val OTP_TIME_SP = 11f
+    private const val OTP_CLOSE_GLYPH_DP = 10f
+    private const val OTP_AVATAR_DP = 28f
+    private const val OTP_AVATAR_GAP_DP = 10f
+    private const val OTP_AVATAR_SP = 13f
+    private const val OTP_NAME_SP = 13f
+    private const val OTP_CODE_GAP_DP = 2f
+    private const val OTP_CODE_SP = 26f
+    private const val OTP_CODE_LONG_SP = 22f
     private const val OTP_CODE_LONG = 6
     private const val OTP_CODE_SPACING = 0.04f
-    private const val OTP_HINT_GAP_DP = 2f
-    private const val OTP_HINT_SP = 13f
+    private const val OTP_SNIPPET_GAP_DP = 2f
+    private const val OTP_SNIPPET_SP = 11f
+    private const val OTP_SNIPPET_LINES = 2
     private const val OTP_BODY_LINES = 3
-    private const val OTP_ACTION_DP = 52f
-    private const val OTP_ACTION_GAP_DP = 16f
-    private const val OTP_ACTION_SP = 15f
+    private const val OTP_ACTION_DP = 36f
+    private const val OTP_ACTION_GAP_DP = 6f
+    private const val OTP_ACTION_SP = 13f
     private const val OTP_ACTION_SPACING = 0.02f
     private const val OTP_COPIED_MILLIS = 1_500L
     private const val OTP_COPY_LABEL = "Copy OTP"
     private const val OTP_COPIED_LABEL = "Copied"
-    private const val OTP_HINT = "Don't share your OTP with anyone"
-    private const val OTP_GROUP_SIX = 3
-    private const val OTP_GROUP_EIGHT = 4
     private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
     private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     private val OTP_ACCENT = Color.parseColor("#17784A")
@@ -202,7 +203,7 @@ object OverlayCard {
     ): Boolean {
         val root =
             FrameLayout(app).apply {
-                val gutter = app.dp(16f)
+                val gutter = app.dp(if (otpNumber == null) CALL_GUTTER_DP else OTP_GUTTER_DP)
                 setPadding(gutter, 0, gutter, 0)
                 addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
             }
@@ -428,7 +429,7 @@ object OverlayCard {
                     setOnClickListener { onClose() }
                 },
                 FrameLayout.LayoutParams(
-                    context.dp(OTP_HEADER_DP),
+                    context.dp(OTP_CLOSE_WIDTH_DP),
                     context.dp(OTP_HEADER_DP),
                     Gravity.END or Gravity.CENTER_VERTICAL,
                 ),
@@ -463,8 +464,8 @@ object OverlayCard {
                             LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_CODE_GAP_DP) },
                         )
                         addView(
-                            hintText(context),
-                            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_HINT_GAP_DP) },
+                            snippetText(context, body),
+                            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_SNIPPET_GAP_DP) },
                         )
                     }
                 }
@@ -532,15 +533,14 @@ object OverlayCard {
         }
 
     /**
-     * The code, large, in the app's mono face, one line, smaller above six characters. Six digits show as 3 + 3, eight
-     * as 4 + 4.
+     * The code, in the app's mono face, one line, smaller above six characters.
      */
     private fun codeText(
         context: Context,
         code: String,
     ): TextView =
         TextView(context).apply {
-            text = groupedCode(code)
+            text = code
             typeface = context.resources.getFont(R.font.space_mono_bold)
             textSize = if (code.length > OTP_CODE_LONG) OTP_CODE_LONG_SP else OTP_CODE_SP
             letterSpacing = OTP_CODE_SPACING
@@ -549,28 +549,17 @@ object OverlayCard {
             includeFontPadding = false
         }
 
-    private fun groupedCode(code: String): String =
-        when {
-            code.length == 2 * OTP_GROUP_SIX && code.all { it.isDigit() } -> {
-                code.chunked(OTP_GROUP_SIX).joinToString(" ")
-            }
-
-            code.length == 2 * OTP_GROUP_EIGHT && code.all { it.isDigit() } -> {
-                code.chunked(OTP_GROUP_EIGHT).joinToString(" ")
-            }
-
-            else -> {
-                code
-            }
-        }
-
-    private fun hintText(context: Context): TextView =
+    /** The message text, with the code in it, as a small grey line or two. */
+    private fun snippetText(
+        context: Context,
+        body: String,
+    ): TextView =
         TextView(context).apply {
-            text = OTP_HINT
+            text = body
             typeface = Typeface.DEFAULT
-            textSize = OTP_HINT_SP
+            textSize = OTP_SNIPPET_SP
             setTextColor(OTP_MUTED)
-            isSingleLine = true
+            maxLines = OTP_SNIPPET_LINES
             ellipsize = TextUtils.TruncateAt.END
         }
 
