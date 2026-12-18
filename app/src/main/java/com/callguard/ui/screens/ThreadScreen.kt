@@ -70,6 +70,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.takeOrElse
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -90,9 +91,12 @@ import com.callguard.messaging.ThreadRow
 import com.callguard.messaging.isDefaultSmsApp
 import com.callguard.messaging.smsCount
 import com.callguard.messaging.threadRows
+import com.callguard.ui.LinkRow
 import com.callguard.ui.components.RedPill
 import com.callguard.ui.components.RoundKey
 import com.callguard.ui.dayLabel
+import com.callguard.ui.firstLinkUrl
+import com.callguard.ui.linkified
 import com.callguard.ui.rememberPlaceCall
 import com.callguard.ui.theme.CgColors
 import com.callguard.ui.theme.CgType
@@ -401,6 +405,19 @@ private fun Bubble(
 ) {
     val state = message.state
     val fromMe = state != DeliveryState.RECEIVED
+    val linkColor =
+        when (state) {
+            DeliveryState.RECEIVED -> LinkOnDark
+            DeliveryState.SENT -> LinkOnLight
+            else -> Color.Unspecified
+        }
+    val muted =
+        when (state) {
+            DeliveryState.RECEIVED -> CgColors.TextDim
+            DeliveryState.SENT -> CgColors.TextFaint
+            DeliveryState.PENDING -> CgColors.Black.copy(alpha = 0.7f)
+            DeliveryState.FAILED -> CgColors.White.copy(alpha = 0.75f)
+        }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalAlignment = if (fromMe) Alignment.End else Alignment.Start,
@@ -414,11 +431,16 @@ private fun Bubble(
                     .pointerInput(message.id) { detectTapGestures(onLongPress = { onLongPress() }) }
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
-                Text(
-                    text = message.body,
-                    style = BubbleText,
-                    color = if (state == DeliveryState.SENT || state == DeliveryState.PENDING) CgColors.Black else CgColors.White,
-                )
+                Column {
+                    Text(
+                        text = linkified(message.body, linkColor),
+                        style = BubbleText,
+                        color = if (state == DeliveryState.SENT || state == DeliveryState.PENDING) CgColors.Black else CgColors.White,
+                    )
+                    firstLinkUrl(message.body)?.let { url ->
+                        LinkRow(url, linkColor.takeOrElse { muted }, muted, Modifier.padding(top = 8.dp))
+                    }
+                }
             }
             DropdownMenu(
                 expanded = menuOpen,
@@ -532,6 +554,10 @@ private fun counterLabel(count: SmsCount): String {
     val script = if (count.unicode) " · UNICODE" else ""
     return "${count.remaining} LEFT · ${count.parts} $parts$script"
 }
+
+/** Link colours: light blue on the dark received bubble, deep blue on the white sent one. */
+private val LinkOnDark = Color(0xFF7DB7FF)
+private val LinkOnLight = Color(0xFF0B57D0)
 
 private fun bubbleColor(state: DeliveryState): Color =
     when (state) {

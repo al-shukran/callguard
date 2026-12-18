@@ -31,6 +31,15 @@ internal object Rules {
         )
     private val codeRe = Regex("""(?<![\d.,])\d{4,8}(?!\d|[.,]\d)""")
     private val letterWordRe = Regex("""\p{L}+""")
+
+    /**
+     * The OTP in [raw]. An uppercase letters-and-digits code (for example G-482913 or A1B2C3) next to an OTP keyword
+     * comes first. Otherwise the first OTP-length number, found the way the OTP rule finds it. Null when there is none.
+     */
+    fun otpCode(raw: String): String? =
+        AlphanumericCode.find(raw)
+            ?: codeRe.find(TextNormalizer.normalize(raw).folded)?.value
+
     private val financeRe =
         Regex(
             """\b(?:trade executed|contract note|mutual fund|(?:debit|credit) card|a/c|avl bal|available bal|""" +

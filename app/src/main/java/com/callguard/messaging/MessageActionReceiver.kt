@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.core.app.RemoteInput
+import com.callguard.bridge.OverlayCard
 import com.callguard.core.PhoneNumber
 import kotlin.concurrent.thread
 
@@ -44,6 +45,11 @@ class MessageActionReceiver : BroadcastReceiver() {
                 }
             }
 
+            ACTION_CLOSE -> {
+                MessageNotifier.cancel(context, number)
+                OverlayCard.closeOtp(e164)
+            }
+
             ACTION_MARK_READ -> {
                 val pending = goAsync()
                 thread {
@@ -68,8 +74,15 @@ class MessageActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REPLY = "com.callguard.action.REPLY"
         const val ACTION_MARK_READ = "com.callguard.action.MARK_READ"
+        const val ACTION_CLOSE = "com.callguard.action.CLOSE"
         const val EXTRA_NUMBER = "com.callguard.extra.NUMBER"
         const val KEY_REPLY = "com.callguard.key.REPLY"
+
+        /** A request code per action and number, so each notification keeps its own PendingIntents. */
+        fun requestCode(
+            action: String,
+            e164: String,
+        ): Int = "$action|$e164".hashCode()
 
         /** An intent for [action] on the conversation with [e164]. The data URI keeps each sender's PendingIntent distinct. */
         fun intent(

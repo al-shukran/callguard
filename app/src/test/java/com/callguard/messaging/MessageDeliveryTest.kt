@@ -1,5 +1,6 @@
 package com.callguard.messaging
 
+import com.callguard.spam.classify.SmsKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -55,6 +56,20 @@ class MessageDeliveryTest {
                 listOf(SmsPart("A", "first", 1L), SmsPart("B", "middle", 2L), SmsPart("A", "second", 3L)),
             )
         assertEquals(3, joined.size)
+    }
+
+    @Test
+    fun onlyOtpTextsKeepOpen() {
+        assertTrue(keepsOpen(SmsKind.OTP))
+        SmsKind.entries.filter { it != SmsKind.OTP }.forEach { assertFalse(it.name, keepsOpen(it)) }
+    }
+
+    @Test
+    fun otpCardOnlyForOtpThatMakesSound() {
+        assertTrue(showsOtpCard(SmsKind.OTP, AlertMode.SOUND))
+        assertFalse(showsOtpCard(SmsKind.OTP, AlertMode.SILENT))
+        assertFalse(showsOtpCard(SmsKind.OTP, AlertMode.NONE))
+        assertFalse(showsOtpCard(SmsKind.FINANCE, AlertMode.SOUND))
     }
 
     @Test
