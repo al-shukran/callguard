@@ -4,6 +4,7 @@ import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
 import com.callguard.data.CallLogEntry
 import com.callguard.identity.SourceKind
+import java.text.BreakIterator
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -44,7 +45,14 @@ fun nationalDigits(e164: String): String = e164.removePrefix("+91")
 /** Up to two initials; "??" when there is no name. */
 fun initialsOf(name: String?): String {
     val words = name.orEmpty().split(' ').filter { it.isNotBlank() }
-    return if (words.isEmpty()) "??" else words.take(2).joinToString("") { it.first().toString() }
+    return if (words.isEmpty()) "??" else words.take(2).joinToString("") { firstCharacter(it) }
+}
+
+/** The first user-perceived character, so an emoji, flag or skin-toned emoji is never split. */
+private fun firstCharacter(word: String): String {
+    val breaks = BreakIterator.getCharacterInstance()
+    breaks.setText(word)
+    return word.substring(0, breaks.next())
 }
 
 private val TIME: DateTimeFormatter = DateTimeFormatter.ofPattern("HH:mm")
