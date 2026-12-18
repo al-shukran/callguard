@@ -416,7 +416,15 @@ private fun Bubble(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 Text(
-                    text = linkified(message.body),
+                    text =
+                        linkified(
+                            message.body,
+                            when (state) {
+                                DeliveryState.RECEIVED -> LinkOnDark
+                                DeliveryState.SENT -> LinkOnLight
+                                else -> Color.Unspecified
+                            },
+                        ),
                     style = BubbleText,
                     color = if (state == DeliveryState.SENT || state == DeliveryState.PENDING) CgColors.Black else CgColors.White,
                 )
@@ -533,6 +541,10 @@ private fun counterLabel(count: SmsCount): String {
     val script = if (count.unicode) " · UNICODE" else ""
     return "${count.remaining} LEFT · ${count.parts} $parts$script"
 }
+
+/** Link colours: light blue on the dark received bubble, deep blue on the white sent one. */
+private val LinkOnDark = Color(0xFF7DB7FF)
+private val LinkOnLight = Color(0xFF0B57D0)
 
 private fun bubbleColor(state: DeliveryState): Color =
     when (state) {

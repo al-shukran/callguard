@@ -7,10 +7,17 @@ import android.content.ClipData
 import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.res.ColorStateList
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.RectF
 import android.graphics.Typeface
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.LayerDrawable
+import android.graphics.drawable.RippleDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -28,6 +35,7 @@ import com.callguard.R
 import com.callguard.spam.classify.Rules
 import com.callguard.ui.displayNumber
 import com.callguard.ui.initialsOf
+import java.util.Date
 import kotlin.math.roundToInt
 
 /**
@@ -37,42 +45,57 @@ import kotlin.math.roundToInt
  */
 object OverlayCard {
     private const val DISMISS_MILLIS = 6_000L
-    private const val OTP_CARD_RADIUS_DP = 20f
+    private const val OTP_CARD_RADIUS_DP = 22f
     private const val OTP_INSET_DP = 8f
-    private const val OTP_PANEL_RADIUS_DP = 14f
-    private const val OTP_PANEL_PAD_DP = 16f
+    private const val OTP_PANEL_RADIUS_DP = 16f
+    private const val OTP_PANEL_PAD_DP = 18f
     private const val OTP_HEADER_DP = 48f
-    private const val OTP_CLOSE_SP = 28f
-    private const val OTP_HEADER_PAD_DP = 24f
+    private const val OTP_HEADER_PAD_DP = 26f
+    private const val OTP_BRAND_DP = 13f
+    private const val OTP_BRAND_SPACING = 0.06f
+    private const val OTP_RULE_DP = 1f
+    private const val GLYPH_STROKE_DP = 2.2f
+    private const val PERSON_HEAD_X = 0.5f
+    private const val PERSON_HEAD_Y = 0.38f
+    private const val PERSON_HEAD_R = 0.15f
+    private const val PERSON_BODY_BOTTOM = 0.8f
+    private const val PERSON_BODY_LEFT = 0.26f
+    private const val PERSON_BODY_TOP = 0.6f
+    private const val PERSON_BODY_RIGHT = 0.74f
+    private const val PERSON_BODY_ROUND = 0.2f
+    private const val OTP_TIME_SP = 12f
+    private const val OTP_CLOSE_GLYPH_DP = 14f
     private const val OTP_AVATAR_DP = 40f
     private const val OTP_AVATAR_GAP_DP = 12f
-    private const val OTP_CODE_GAP_DP = 12f
-    private const val OTP_HINT_GAP_DP = 2f
-    private const val OTP_RULE_GAP_DP = 14f
-    private const val OTP_ACTION_DP = 48f
-    private const val OTP_ACTION_GAP_DP = 12f
-    private const val OTP_ACTION_RADIUS_DP = 12f
-    private const val OTP_CODE_SP = 32f
-    private const val OTP_CODE_SPACING = 0.02f
+    private const val OTP_AVATAR_SP = 17f
     private const val OTP_NAME_SP = 16f
+    private const val OTP_CODE_GAP_DP = 14f
+    private const val OTP_CODE_SP = 36f
+    private const val OTP_CODE_LONG_SP = 30f
+    private const val OTP_CODE_LONG = 6
+    private const val OTP_CODE_SPACING = 0.04f
+    private const val OTP_HINT_GAP_DP = 2f
     private const val OTP_HINT_SP = 13f
     private const val OTP_BODY_LINES = 3
-    private const val OTP_HEADER_SP = 13f
-    private const val OTP_TIME_SP = 12f
-    private const val OTP_AVATAR_SP = 15f
+    private const val OTP_ACTION_DP = 52f
+    private const val OTP_ACTION_GAP_DP = 16f
     private const val OTP_ACTION_SP = 15f
+    private const val OTP_ACTION_SPACING = 0.02f
     private const val OTP_COPIED_MILLIS = 1_500L
     private const val OTP_COPY_LABEL = "Copy OTP"
     private const val OTP_COPIED_LABEL = "Copied"
     private const val OTP_HINT = "Don't share your OTP with anyone"
+    private const val OTP_GROUP_SIX = 3
+    private const val OTP_GROUP_EIGHT = 4
     private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
     private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     private val OTP_ACCENT = Color.parseColor("#17784A")
     private val OTP_ACCENT_TINT = Color.parseColor("#E3F1EA")
+    private val OTP_ACCENT_RIPPLE = Color.parseColor("#33178A4F")
     private val OTP_PANEL = Color.parseColor("#F5F5F7")
     private val OTP_INK = Color.parseColor("#141416")
     private val OTP_MUTED = Color.parseColor("#5C5C60")
-    private val OTP_RULE = Color.parseColor("#E0E0E4")
+    private val OTP_RULE = Color.parseColor("#D4E6DC")
     private const val FADE_MILLIS = 160L
     private const val CHANNEL_ID = "caller_id"
     private const val NOTIFICATION_ID = 4217
@@ -345,8 +368,9 @@ object OverlayCard {
     }
 
     /**
-     * OTP card in the Truecaller layout: an accent card with a header (app name, time and Close), and a light panel
-     * with the sender, the code and a Copy OTP row. Without a code, the panel shows the text instead.
+     * OTP card in the Truecaller layout: a solid accent card with a header (brand, "SMS • time", Close), and an
+     * inset light panel with the sender, the code and a full-width Copy OTP row. Without a code, the panel shows the
+     * text instead.
      */
     private fun buildOtpCard(
         context: Context,
@@ -368,49 +392,46 @@ object OverlayCard {
             )
         }
 
+    /** Brand left, "SMS • time" centred, Close right. The brand is a logotype, so it does not follow the font scale. */
     private fun otpHeader(
         context: Context,
         onClose: () -> Unit,
-    ): LinearLayout =
-        LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+    ): FrameLayout =
+        FrameLayout(context).apply {
             addView(
                 TextView(context).apply {
-                    text = "CallGuard"
-                    typeface = Typeface.DEFAULT_BOLD
-                    textSize = OTP_HEADER_SP
+                    text = "CALLGUARD"
+                    typeface = context.resources.getFont(R.font.doto_black)
+                    setTextSize(TypedValue.COMPLEX_UNIT_DIP, OTP_BRAND_DP)
+                    letterSpacing = OTP_BRAND_SPACING
                     setTextColor(WHITE)
-                    setPadding(context.dp(OTP_HEADER_PAD_DP), 0, 0, 0)
+                    isSingleLine = true
+                    includeFontPadding = false
                 },
-                LinearLayout.LayoutParams(0, WRAP, 1f),
+                FrameLayout.LayoutParams(WRAP, WRAP, Gravity.START or Gravity.CENTER_VERTICAL).apply {
+                    marginStart = context.dp(OTP_HEADER_PAD_DP)
+                },
             )
             addView(
                 TextView(context).apply {
-                    text = "SMS • " + DateFormat.format("HH:mm", System.currentTimeMillis())
-                    typeface = Typeface.DEFAULT
+                    text = "SMS • " + DateFormat.getTimeFormat(context).format(Date())
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                     textSize = OTP_TIME_SP
                     setTextColor(WHITE)
+                    isSingleLine = true
                 },
-                LinearLayout.LayoutParams(WRAP, WRAP),
+                FrameLayout.LayoutParams(WRAP, WRAP, Gravity.CENTER),
             )
             addView(
-                LinearLayout(context).apply {
-                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
-                    addView(
-                        TextView(context).apply {
-                            text = "×"
-                            typeface = Typeface.DEFAULT_BOLD
-                            textSize = OTP_CLOSE_SP
-                            setTextColor(WHITE)
-                            gravity = Gravity.CENTER
-                            contentDescription = "Close"
-                            setOnClickListener { onClose() }
-                        },
-                        LinearLayout.LayoutParams(context.dp(OTP_HEADER_DP), context.dp(OTP_HEADER_DP)),
-                    )
+                GlyphView(context, closeGlyph = true, color = WHITE).apply {
+                    contentDescription = "Close"
+                    setOnClickListener { onClose() }
                 },
-                LinearLayout.LayoutParams(0, WRAP, 1f),
+                FrameLayout.LayoutParams(
+                    context.dp(OTP_HEADER_DP),
+                    context.dp(OTP_HEADER_DP),
+                    Gravity.END or Gravity.CENTER_VERTICAL,
+                ),
             )
         }
 
@@ -424,27 +445,32 @@ object OverlayCard {
         LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             background = panel(context, OTP_PANEL, radiusDp = OTP_PANEL_RADIUS_DP)
+            clipToOutline = true
             val pad = context.dp(OTP_PANEL_PAD_DP)
-            setPadding(pad, pad, pad, pad)
-            addView(identityRow(context, title), LinearLayout.LayoutParams(MATCH, WRAP))
-            if (code == null) {
-                addView(
-                    bodyText(context, body),
-                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_CODE_GAP_DP) },
-                )
-            } else {
-                addView(
-                    codeText(context, code),
-                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_CODE_GAP_DP) },
-                )
-                addView(
-                    hintText(context),
-                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_HINT_GAP_DP) },
-                )
-                addView(
-                    View(context).apply { setBackgroundColor(OTP_RULE) },
-                    LinearLayout.LayoutParams(MATCH, context.dp(1f)).apply { topMargin = context.dp(OTP_RULE_GAP_DP) },
-                )
+            val content =
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(pad, pad, pad, if (code == null) pad else 0)
+                    addView(identityRow(context, title), LinearLayout.LayoutParams(MATCH, WRAP))
+                    if (code == null) {
+                        addView(
+                            bodyText(context, body),
+                            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_CODE_GAP_DP) },
+                        )
+                    } else {
+                        addView(
+                            codeText(context, code),
+                            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_CODE_GAP_DP) },
+                        )
+                        addView(
+                            hintText(context),
+                            LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_HINT_GAP_DP) },
+                        )
+                    }
+                }
+            addView(content, LinearLayout.LayoutParams(MATCH, WRAP))
+            // Full-bleed action row: it sits outside the padded content so the tint reaches the rounded edges.
+            if (code != null) {
                 addView(
                     copyButton(context, onCopy),
                     LinearLayout.LayoutParams(MATCH, context.dp(OTP_ACTION_DP)).apply {
@@ -454,7 +480,7 @@ object OverlayCard {
             }
         }
 
-    /** Round avatar with the sender's first letter, or "#" for a number. Then the sender's name. */
+    /** Round avatar with the sender's first letter, or a person glyph for a number. Then the sender's name. */
     private fun identityRow(
         context: Context,
         title: String,
@@ -462,24 +488,31 @@ object OverlayCard {
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            val letter = title.firstOrNull { it.isLetter() }?.uppercaseChar()?.toString() ?: "#"
+            val letter = title.firstOrNull { it.isLetter() }?.uppercaseChar()?.toString()
             addView(
                 FrameLayout(context).apply {
                     background =
                         GradientDrawable().apply {
                             shape = GradientDrawable.OVAL
-                            setColor(OTP_ACCENT)
+                            setColor(OTP_ACCENT_TINT)
                         }
-                    addView(
-                        TextView(context).apply {
-                            text = letter
-                            typeface = Typeface.DEFAULT_BOLD
-                            textSize = OTP_AVATAR_SP
-                            setTextColor(WHITE)
-                            gravity = Gravity.CENTER
-                        },
-                        FrameLayout.LayoutParams(MATCH, MATCH),
-                    )
+                    if (letter == null) {
+                        addView(
+                            GlyphView(context, closeGlyph = false, color = OTP_ACCENT),
+                            FrameLayout.LayoutParams(MATCH, MATCH),
+                        )
+                    } else {
+                        addView(
+                            TextView(context).apply {
+                                text = letter
+                                typeface = Typeface.DEFAULT_BOLD
+                                textSize = OTP_AVATAR_SP
+                                setTextColor(OTP_ACCENT)
+                                gravity = Gravity.CENTER
+                            },
+                            FrameLayout.LayoutParams(MATCH, MATCH),
+                        )
+                    }
                 },
                 LinearLayout.LayoutParams(context.dp(OTP_AVATAR_DP), context.dp(OTP_AVATAR_DP)).apply {
                     marginEnd = context.dp(OTP_AVATAR_GAP_DP)
@@ -498,17 +531,37 @@ object OverlayCard {
             )
         }
 
+    /**
+     * The code, large, in the app's mono face, one line, smaller above six characters. Six digits show as 3 + 3, eight
+     * as 4 + 4.
+     */
     private fun codeText(
         context: Context,
         code: String,
     ): TextView =
         TextView(context).apply {
-            text = code
-            typeface = Typeface.DEFAULT_BOLD
-            textSize = OTP_CODE_SP
+            text = groupedCode(code)
+            typeface = context.resources.getFont(R.font.space_mono_bold)
+            textSize = if (code.length > OTP_CODE_LONG) OTP_CODE_LONG_SP else OTP_CODE_SP
             letterSpacing = OTP_CODE_SPACING
             setTextColor(OTP_INK)
             isSingleLine = true
+            includeFontPadding = false
+        }
+
+    private fun groupedCode(code: String): String =
+        when {
+            code.length == 2 * OTP_GROUP_SIX && code.all { it.isDigit() } -> {
+                code.chunked(OTP_GROUP_SIX).joinToString(" ")
+            }
+
+            code.length == 2 * OTP_GROUP_EIGHT && code.all { it.isDigit() } -> {
+                code.chunked(OTP_GROUP_EIGHT).joinToString(" ")
+            }
+
+            else -> {
+                code
+            }
         }
 
     private fun hintText(context: Context): TextView =
@@ -535,7 +588,7 @@ object OverlayCard {
             ellipsize = TextUtils.TruncateAt.END
         }
 
-    /** Full-width tinted row with accent text. Shows "Copied" for a moment after a tap. The card stays up. */
+    /** Full-width tinted row with accent text and a ripple. Shows "Copied" briefly after a tap. The card stays up. */
     private fun copyButton(
         context: Context,
         onCopy: () -> Unit,
@@ -544,15 +597,60 @@ object OverlayCard {
             text = OTP_COPY_LABEL
             typeface = Typeface.DEFAULT_BOLD
             textSize = OTP_ACTION_SP
+            letterSpacing = OTP_ACTION_SPACING
             setTextColor(OTP_ACCENT)
             gravity = Gravity.CENTER
-            background = panel(context, OTP_ACCENT_TINT, radiusDp = OTP_ACTION_RADIUS_DP)
+            val tint = ColorDrawable(OTP_ACCENT_TINT)
+            val rule = ColorDrawable(OTP_RULE)
+            val layers =
+                LayerDrawable(arrayOf(tint, rule)).apply {
+                    setLayerGravity(1, Gravity.TOP)
+                    setLayerHeight(1, context.dp(OTP_RULE_DP))
+                }
+            background = RippleDrawable(ColorStateList.valueOf(OTP_ACCENT_RIPPLE), layers, null)
             setOnClickListener {
                 onCopy()
                 text = OTP_COPIED_LABEL
                 postDelayed({ text = OTP_COPY_LABEL }, OTP_COPIED_MILLIS)
             }
         }
+
+    /** A drawn close cross or person silhouette, so both stay crisp at any density. */
+    private class GlyphView(
+        context: Context,
+        private val closeGlyph: Boolean,
+        color: Int,
+    ) : View(context) {
+        private val paint =
+            Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                this.color = color
+                strokeCap = Paint.Cap.ROUND
+                strokeWidth = context.resources.displayMetrics.density * GLYPH_STROKE_DP
+            }
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            if (closeGlyph) {
+                val half = context.resources.displayMetrics.density * OTP_CLOSE_GLYPH_DP / 2
+                val cx = w / 2
+                val cy = h / 2
+                canvas.drawLine(cx - half, cy - half, cx + half, cy + half, paint)
+                canvas.drawLine(cx - half, cy + half, cx + half, cy - half, paint)
+            } else {
+                canvas.drawCircle(w * PERSON_HEAD_X, h * PERSON_HEAD_Y, w * PERSON_HEAD_R, paint)
+                canvas.save()
+                canvas.clipRect(0f, 0f, w, h * PERSON_BODY_BOTTOM)
+                canvas.drawRoundRect(
+                    RectF(w * PERSON_BODY_LEFT, h * PERSON_BODY_TOP, w * PERSON_BODY_RIGHT, h),
+                    w * PERSON_BODY_ROUND,
+                    w * PERSON_BODY_ROUND,
+                    paint,
+                )
+                canvas.restore()
+            }
+        }
+    }
 
     /** Copies the one-time code to the clipboard. */
     private fun copyCode(
