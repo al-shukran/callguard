@@ -79,7 +79,14 @@ class CallGuardScreeningService : CallScreeningService() {
     ): Screened {
         val identity = graph.resolutionPolicy.resolve(number, LookupContext(cnap))
         val spam = graph.spamPolicy.assess(number)
-        val decision = graph.screeningPolicy.decide(identity, spam, graph.effectiveSettings(), graph.isInContacts(number))
+        val inContacts = graph.isInContacts(number)
+        val settings = graph.effectiveSettings()
+        val now = System.currentTimeMillis()
+        val ringsAnyway =
+            repeatCallRings(settings.repeatCallersRing, now, graph.repos.calls.lastIncomingAt(number)) ||
+                deliveryWindowRings(settings.deliveryWindowRing, now, graph.settingsStore.lastDeliveryTextAt)
+        val effective = applyRingExceptions(settings, ringsAnyway, inContacts, spam.isSpam)
+        val decision = graph.screeningPolicy.decide(identity, spam, effective, inContacts)
         return Screened(identity, spam, decision)
     }
 

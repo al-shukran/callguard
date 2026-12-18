@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.spam.classify.SmsKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -64,5 +66,24 @@ class SettingsStoreTest {
 
         assertEquals(setOf(SmsKind.OTP), settings.ringKinds)
         assertEquals(mapOf("HDFCBK" to SenderRing.MUTE), settings.senderRing)
+    }
+
+    @Test
+    fun ringExceptionSettingsSurviveAReload() {
+        SettingsStore(context).update { it.copy(repeatCallersRing = true, deliveryWindowRing = true) }
+
+        val reloaded = SettingsStore(context).settings.value
+
+        assertTrue(reloaded.repeatCallersRing)
+        assertTrue(reloaded.deliveryWindowRing)
+    }
+
+    @Test
+    fun lastDeliveryTextTimeSurvivesAReload() {
+        assertNull(SettingsStore(context).lastDeliveryTextAt)
+
+        SettingsStore(context).recordDeliveryText(1_000L)
+
+        assertEquals(1_000L, SettingsStore(context).lastDeliveryTextAt)
     }
 }

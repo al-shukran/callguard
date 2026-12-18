@@ -22,6 +22,8 @@ The rows live in `app/src/main/java/com/callguard/ui/screens/SettingsSections.kt
 | UNKNOWN CALLERS | `unknownCallerAction` | `unknownCallerAction` | Enum `UnknownCallerAction`: `SILENCE` or `BLOCK`, stored as its name | `SILENCE` | Decides whether silence mode silences or blocks an unknown call |
 | BLOCK SPAM | `blockSpam` | `blockSpam` | Boolean | `false` | Blocks a call whose spam score is 70 or more, instead of silencing it |
 | SHOW CARD FOR UNKNOWN | `showCardForUnknown` | `showCardForUnknown` | Boolean | `true` | Shows the caller ID card for a caller with no resolved name |
+| REPEAT CALLERS RING | `repeatCallersRing` | `repeatCallersRing` | Boolean | `false` | A non-contact that calls again within 5 minutes rings, even with CONTACTS ONLY or SILENCE MODE on |
+| DELIVERY WINDOW | `deliveryWindowRing` | `deliveryWindowRing` | Boolean | `false` | Calls from non-contacts ring for 2 hours after a text of kind DELIVERY arrives |
 | GOOGLE CONTACTS | `googleContacts` | `googleContacts` | Boolean | `false` | Turns on the Google Contacts lookup source |
 | ONLINE LOOKUP | `onlineLookup` | `onlineLookup` | Boolean | `false` | Turns on the online lookup source |
 | WHATSAPP | `bridgeApps["com.whatsapp"]` | `bridgeApps` | Entry in a string set, written `com.whatsapp=true` | `true` | Reads WhatsApp call notifications and shows the overlay card |
@@ -68,6 +70,14 @@ Spam alone never blocks a call. With `BLOCK SPAM` off, a call scored 70 or more 
 This setting controls the caller ID card for incoming calls that screening handled. With it on, the card is posted for an allowed or silenced call even when no name was resolved. With it off, the card appears only when a name was resolved.
 
 Two conditions override it. A blocked call posts a `Blocked` notice and no card. While CallGuard holds the dialer role, no card is posted at all, because the in-call screen already shows the caller.
+
+### REPEAT CALLERS RING and DELIVERY WINDOW
+
+Both switches are off by default. Each one lets a call from a non-contact ring when CONTACTS ONLY or SILENCE MODE would otherwise block or silence it. A block-listed number and a call scored as spam are decided as before.
+
+REPEAT CALLERS RING: a call rings when the same number made an incoming call less than 5 minutes earlier. The time comes from the call log, so nothing else is stored for it.
+
+DELIVERY WINDOW: calls from non-contacts ring for 2 hours after a text of kind DELIVERY arrives, from any sender. The time of the latest DELIVERY text is kept in the `settings` preferences file. Texts are not changed by this switch.
 
 ### GOOGLE CONTACTS
 
