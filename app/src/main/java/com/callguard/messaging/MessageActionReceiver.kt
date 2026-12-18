@@ -44,6 +44,10 @@ class MessageActionReceiver : BroadcastReceiver() {
                 }
             }
 
+            ACTION_CLOSE -> {
+                MessageNotifier.cancel(context, number)
+            }
+
             ACTION_MARK_READ -> {
                 val pending = goAsync()
                 thread {
@@ -68,6 +72,7 @@ class MessageActionReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_REPLY = "com.callguard.action.REPLY"
         const val ACTION_MARK_READ = "com.callguard.action.MARK_READ"
+        const val ACTION_CLOSE = "com.callguard.action.CLOSE"
         const val EXTRA_NUMBER = "com.callguard.extra.NUMBER"
         const val KEY_REPLY = "com.callguard.key.REPLY"
 

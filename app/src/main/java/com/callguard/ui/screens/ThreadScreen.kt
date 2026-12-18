@@ -93,6 +93,7 @@ import com.callguard.messaging.threadRows
 import com.callguard.ui.components.RedPill
 import com.callguard.ui.components.RoundKey
 import com.callguard.ui.dayLabel
+import com.callguard.ui.linkified
 import com.callguard.ui.rememberPlaceCall
 import com.callguard.ui.theme.CgColors
 import com.callguard.ui.theme.CgType
@@ -415,7 +416,7 @@ private fun Bubble(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             ) {
                 Text(
-                    text = message.body,
+                    text = linkified(message.body),
                     style = BubbleText,
                     color = if (state == DeliveryState.SENT || state == DeliveryState.PENDING) CgColors.Black else CgColors.White,
                 )

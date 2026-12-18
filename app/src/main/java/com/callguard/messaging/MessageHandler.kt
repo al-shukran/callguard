@@ -4,6 +4,7 @@ import android.content.Context
 import com.callguard.CallGuardApp
 import com.callguard.core.PhoneNumber
 import com.callguard.data.MessageLogEntry
+import com.callguard.spam.classify.SmsKind
 
 /** Decides what happens to a received text, then records it. */
 object MessageHandler {
@@ -22,7 +23,14 @@ object MessageHandler {
             SmsProvider.insertInbox(context, sender.trim(), body, timestamp, isReadOnArrival(decision.outcome))
         }
         record(context, decision, body, timestamp)
-        MessageNotifier.post(context, decision.number, decision.name, body, alertModeFor(decision.outcome))
+        MessageNotifier.post(
+            context,
+            decision.number,
+            decision.name,
+            body,
+            alertModeFor(decision.outcome),
+            keepOpen = keepsOpen(decision.kind),
+        )
     }
 
     /**
@@ -42,6 +50,7 @@ object MessageHandler {
         val number: PhoneNumber,
         val name: String?,
         val outcome: MessageOutcome,
+        val kind: SmsKind,
     )
 
     /** Classifies the text and applies the filter policy. The SMS receivers call this from a background thread. */
@@ -55,15 +64,16 @@ object MessageHandler {
         val number = addressToNumber(sender)
         val identity = graph.resolutionPolicy.resolve(number)
         val spam = graph.spamPolicy.assess(number, timestamp)
+        val verdict = graph.smsClassifier.classify(sender, body)
         val outcome =
             graph.messageFilterPolicy.decide(
                 identity = identity,
                 spam = spam,
-                verdict = graph.smsClassifier.classify(sender, body),
+                verdict = verdict,
                 settings = graph.effectiveSettings(),
                 inContacts = graph.isInContacts(number),
             )
-        return Decision(number, identity.name, outcome)
+        return Decision(number, identity.name, outcome, verdict.kind)
     }
 
     private fun record(

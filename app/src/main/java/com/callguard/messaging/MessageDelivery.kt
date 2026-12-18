@@ -1,5 +1,7 @@
 package com.callguard.messaging
 
+import com.callguard.spam.classify.SmsKind
+
 /** How a text reaches the user: a sound, a silent notification, or nothing in the shade. */
 enum class AlertMode { SOUND, SILENT, NONE }
 
@@ -10,6 +12,9 @@ fun alertModeFor(outcome: MessageOutcome): AlertMode =
         MessageOutcome.SILENCED -> AlertMode.SILENT
         MessageOutcome.QUIET_INBOX, MessageOutcome.BLOCKED -> AlertMode.NONE
     }
+
+/** OTP codes stay in the shade until the user closes them. Other texts can be swiped away. */
+fun keepsOpen(kind: SmsKind): Boolean = kind == SmsKind.OTP
 
 /** Quiet and blocked texts are stored already read, so they never show as unread. */
 fun isReadOnArrival(outcome: MessageOutcome): Boolean = outcome == MessageOutcome.QUIET_INBOX || outcome == MessageOutcome.BLOCKED

@@ -31,6 +31,7 @@ object MessageNotifier {
         name: String?,
         body: String,
         mode: AlertMode,
+        keepOpen: Boolean,
     ) {
         if (mode == AlertMode.NONE) return
         val manager = NotificationManagerCompat.from(context)
@@ -58,7 +59,9 @@ object MessageNotifier {
                 .setContentIntent(open)
                 .addAction(replyAction(context, number))
                 .addAction(markReadAction(context, number))
-                .setAutoCancel(true)
+                .setAutoCancel(!keepOpen)
+                .setOngoing(keepOpen)
+                .apply { if (keepOpen) addAction(closeAction(context, number)) }
                 .build()
         try {
             manager.notify(TAG_PREFIX + number.e164, NOTIFICATION_ID, notification)
@@ -105,6 +108,22 @@ object MessageNotifier {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         return NotificationCompat.Action.Builder(android.R.drawable.checkbox_on_background, "Mark read", pending).build()
+    }
+
+    private fun closeAction(
+        context: Context,
+        number: PhoneNumber,
+    ): NotificationCompat.Action {
+        val pending =
+            PendingIntent.getBroadcast(
+                context,
+                0,
+                MessageActionReceiver.intent(context, MessageActionReceiver.ACTION_CLOSE, number.e164),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+        return NotificationCompat.Action
+            .Builder(android.R.drawable.ic_menu_close_clear_cancel, "Close", pending)
+            .build()
     }
 
     private fun ensureChannels(context: Context) {
