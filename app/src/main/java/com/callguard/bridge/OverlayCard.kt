@@ -34,10 +34,10 @@ object OverlayCard {
     private const val DISMISS_MILLIS = 6_000L
     private const val OTP_RADIUS_DP = 20f
     private const val OTP_PAD_DP = 20f
-    private const val OTP_SENDER_SP = 11f
-    private const val OTP_SENDER_SPACING = 0.14f
-    private const val OTP_CODE_SP = 40f
-    private const val OTP_CODE_SPACING = 0.08f
+    private const val OTP_SENDER_SP = 12f
+    private const val OTP_SENDER_SPACING = 0.08f
+    private const val OTP_CODE_SP = 44f
+    private const val OTP_CODE_SPACING = 0.04f
     private const val OTP_BODY_SP = 14f
     private const val OTP_BODY_LINES = 3
     private const val OTP_GAP_DP = 8f
@@ -46,7 +46,9 @@ object OverlayCard {
     private const val OTP_BUTTON_PAD_DP = 16f
     private const val OTP_BUTTON_RADIUS_DP = 12f
     private const val OTP_BUTTON_SP = 12f
-    private const val OTP_BUTTON_SPACING = 0.14f
+    private const val OTP_BUTTON_SPACING = 0.06f
+    private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
+    private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
     private const val FADE_MILLIS = 160L
     private const val CHANNEL_ID = "caller_id"
     private const val NOTIFICATION_ID = 4217
@@ -343,7 +345,7 @@ object OverlayCard {
             setTextColor(WHITE)
             if (code != null) {
                 text = code
-                typeface = context.resources.getFont(R.font.doto_black)
+                typeface = context.resources.getFont(R.font.space_mono_bold)
                 textSize = OTP_CODE_SP
                 letterSpacing = OTP_CODE_SPACING
             } else {
@@ -355,7 +357,7 @@ object OverlayCard {
             }
         }
 
-    /** COPY (only when a code is found) and CLOSE, right-aligned. */
+    /** A label on the left, then COPY (only when a code is found) and CLOSE on the right. */
     private fun buttonRow(
         context: Context,
         code: String?,
@@ -364,7 +366,17 @@ object OverlayCard {
     ): LinearLayout =
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.END or Gravity.CENTER_VERTICAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(
+                TextView(context).apply {
+                    text = if (code != null) "ONE-TIME CODE" else ""
+                    typeface = context.resources.getFont(R.font.space_mono_regular)
+                    textSize = OTP_SENDER_SP
+                    letterSpacing = OTP_SENDER_SPACING
+                    setTextColor(TEXT_DIM)
+                },
+                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+            )
             if (code != null) {
                 val copy = actionButton(context, "COPY", RED, onCopy)
                 addView(copy, wrapParams().apply { marginEnd = context.dp(OTP_GAP_DP) })
@@ -372,11 +384,9 @@ object OverlayCard {
             addView(actionButton(context, "CLOSE", SURFACE_HIGH, onClose), wrapParams())
         }
 
-    private fun matchWrapParams() =
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    private fun matchWrapParams() = LinearLayout.LayoutParams(MATCH, WRAP)
 
-    private fun wrapParams() =
-        LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+    private fun wrapParams() = LinearLayout.LayoutParams(WRAP, WRAP)
 
     /** A button at least [OTP_TOUCH_DP] high and wide, with a rounded fill. */
     private fun actionButton(
