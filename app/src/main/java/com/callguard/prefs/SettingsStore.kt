@@ -36,6 +36,14 @@ class SettingsStore(
         it.copy(senderRing = rings)
     }
 
+    /** When the latest DELIVERY text arrived, or null. Kept out of Settings because the user does not set it. */
+    val lastDeliveryTextAt: Long?
+        get() = if (prefs.contains(LAST_DELIVERY_TEXT)) prefs.getLong(LAST_DELIVERY_TEXT, 0L) else null
+
+    fun recordDeliveryText(at: Long) {
+        prefs.edit().putLong(LAST_DELIVERY_TEXT, at).apply()
+    }
+
     @Synchronized
     fun reset() {
         prefs.edit().clear().apply()
@@ -53,6 +61,8 @@ class SettingsStore(
                     .getString(UNKNOWN_ACTION, null)
                     ?.let { runCatching { UnknownCallerAction.valueOf(it) }.getOrNull() } ?: d.unknownCallerAction,
             blockSpam = prefs.getBoolean(BLOCK_SPAM, d.blockSpam),
+            repeatCallersRing = prefs.getBoolean(REPEAT_RING, d.repeatCallersRing),
+            deliveryWindowRing = prefs.getBoolean(DELIVERY_RING, d.deliveryWindowRing),
             showCardForUnknown = prefs.getBoolean(SHOW_CARD, d.showCardForUnknown),
             onlineLookup = prefs.getBoolean(ONLINE, d.onlineLookup),
             googleContacts = prefs.getBoolean(GOOGLE, d.googleContacts),
@@ -94,6 +104,8 @@ class SettingsStore(
             .putBoolean(IGNORE, s.ignoreMode)
             .putString(UNKNOWN_ACTION, s.unknownCallerAction.name)
             .putBoolean(BLOCK_SPAM, s.blockSpam)
+            .putBoolean(REPEAT_RING, s.repeatCallersRing)
+            .putBoolean(DELIVERY_RING, s.deliveryWindowRing)
             .putBoolean(SHOW_CARD, s.showCardForUnknown)
             .putBoolean(ONLINE, s.onlineLookup)
             .putBoolean(GOOGLE, s.googleContacts)
@@ -111,6 +123,9 @@ class SettingsStore(
         const val IGNORE = "ignoreMode"
         const val UNKNOWN_ACTION = "unknownCallerAction"
         const val BLOCK_SPAM = "blockSpam"
+        const val REPEAT_RING = "repeatCallersRing"
+        const val DELIVERY_RING = "deliveryWindowRing"
+        const val LAST_DELIVERY_TEXT = "lastDeliveryTextAt"
         const val SHOW_CARD = "showCardForUnknown"
         const val ONLINE = "onlineLookup"
         const val GOOGLE = "googleContacts"

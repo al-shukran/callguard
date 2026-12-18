@@ -193,6 +193,14 @@ fun SettingsSections(
                 title = "SHOW CARD FOR UNKNOWN",
                 subtitle = "CALLER CARD OVER OTHER APPS",
             ) { CfgSwitch(checked = s.showCardForUnknown, onChange = { v -> store.update { it.copy(showCardForUnknown = v) } }) }
+            CfgRow(
+                title = "REPEAT CALLERS RING",
+                subtitle = "A SECOND CALL WITHIN 5 MINUTES RINGS",
+            ) { CfgSwitch(checked = s.repeatCallersRing, onChange = { v -> store.update { it.copy(repeatCallersRing = v) } }) }
+            CfgRow(
+                title = "DELIVERY WINDOW",
+                subtitle = "CALLS RING FOR 2 HOURS AFTER A DELIVERY TEXT",
+            ) { CfgSwitch(checked = s.deliveryWindowRing, onChange = { v -> store.update { it.copy(deliveryWindowRing = v) } }) }
         }
 
         CfgSection("TEXTS THAT RING") {

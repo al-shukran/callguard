@@ -13,6 +13,9 @@ data class Settings(
     val ignoreMode: Boolean = false,
     val unknownCallerAction: UnknownCallerAction = UnknownCallerAction.SILENCE,
     val blockSpam: Boolean = false,
+    // Calls from non-contacts that ring anyway, see screening/RingExceptions.kt. Both are off by default.
+    val repeatCallersRing: Boolean = false,
+    val deliveryWindowRing: Boolean = false,
     val showCardForUnknown: Boolean = true,
     val onlineLookup: Boolean = false,
     val googleContacts: Boolean = false,

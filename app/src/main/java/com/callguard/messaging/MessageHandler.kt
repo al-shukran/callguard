@@ -114,7 +114,9 @@ object MessageHandler {
         body: String,
         timestamp: Long,
     ) {
-        CallGuardApp.graph(context).repos.messages.add(
+        val graph = CallGuardApp.graph(context)
+        if (decision.kind == SmsKind.DELIVERY) graph.settingsStore.recordDeliveryText(timestamp)
+        graph.repos.messages.add(
             MessageLogEntry(
                 number = decision.number.e164,
                 name = decision.name,

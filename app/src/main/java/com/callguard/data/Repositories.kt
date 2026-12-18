@@ -171,6 +171,16 @@ class CallLogRepository(
                 ).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
         }
 
+    /** Time of the latest incoming call from [n], or null. Read before the current call is logged. */
+    fun lastIncomingAt(n: PhoneNumber): Long? =
+        db.safely(null) {
+            db.readableDatabase
+                .rawQuery(
+                    "SELECT MAX(timestamp) FROM call_log WHERE number = ? AND direction = ?",
+                    arrayOf(n.e164, Direction.INCOMING.name),
+                ).use { c -> if (c.moveToFirst() && !c.isNull(0)) c.getLong(0) else null }
+        }
+
     fun clear() {
         db.safely(Unit) { db.writableDatabase.delete("call_log", null, null) }
         refresh()
