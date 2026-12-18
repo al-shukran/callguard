@@ -65,6 +65,14 @@ class MessageDeliveryTest {
     }
 
     @Test
+    fun otpCardOnlyForOtpThatMakesSound() {
+        assertTrue(showsOtpCard(SmsKind.OTP, AlertMode.SOUND))
+        assertFalse(showsOtpCard(SmsKind.OTP, AlertMode.SILENT))
+        assertFalse(showsOtpCard(SmsKind.OTP, AlertMode.NONE))
+        assertFalse(showsOtpCard(SmsKind.FINANCE, AlertMode.SOUND))
+    }
+
+    @Test
     fun emptyInputGivesNoMessages() {
         assertEquals(emptyList<InboundSms>(), joinParts(emptyList()))
     }

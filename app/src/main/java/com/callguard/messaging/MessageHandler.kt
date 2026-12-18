@@ -1,8 +1,12 @@
 package com.callguard.messaging
 
 import android.content.Context
+import android.content.Intent
 import com.callguard.CallGuardApp
+import com.callguard.MainActivity
+import com.callguard.bridge.OverlayCard
 import com.callguard.core.PhoneNumber
+import com.callguard.core.PhoneNumbers
 import com.callguard.data.MessageLogEntry
 import com.callguard.spam.classify.SmsKind
 
@@ -23,13 +27,32 @@ object MessageHandler {
             SmsProvider.insertInbox(context, sender.trim(), body, timestamp, isReadOnArrival(decision.outcome))
         }
         record(context, decision, body, timestamp)
-        MessageNotifier.post(
+        val mode = alertModeFor(decision.outcome)
+        MessageNotifier.post(context, decision.number, decision.name, body, mode, keepOpen = keepsOpen(decision.kind))
+        if (showsOtpCard(decision.kind, mode) && OverlayCard.canShow(context)) showOtpCard(context, decision, body)
+    }
+
+    private fun openThread(
+        context: Context,
+        e164: String,
+    ) {
+        context.startActivity(MainActivity.threadIntent(context, e164).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** The on-screen OTP card. Tapping it opens the thread; Close removes the card and the shade notification. */
+    private fun showOtpCard(
+        context: Context,
+        decision: Decision,
+        body: String,
+    ) {
+        val number = decision.number
+        OverlayCard.showOtp(
             context,
-            decision.number,
-            decision.name,
-            body,
-            alertModeFor(decision.outcome),
-            keepOpen = keepsOpen(decision.kind),
+            number = number.e164,
+            title = decision.name ?: PhoneNumbers.format(number),
+            body = body,
+            onOpen = { openThread(context, number.e164) },
+            onClose = { MessageNotifier.cancel(context, number) },
         )
     }
 

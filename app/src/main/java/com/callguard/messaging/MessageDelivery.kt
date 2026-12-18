@@ -16,6 +16,12 @@ fun alertModeFor(outcome: MessageOutcome): AlertMode =
 /** OTP codes stay in the shade until the user closes them. Other texts can be swiped away. */
 fun keepsOpen(kind: SmsKind): Boolean = kind == SmsKind.OTP
 
+/** An OTP text also shows the on-screen card, but only when it would make a sound. */
+fun showsOtpCard(
+    kind: SmsKind,
+    mode: AlertMode,
+): Boolean = keepsOpen(kind) && mode == AlertMode.SOUND
+
 /** Quiet and blocked texts are stored already read, so they never show as unread. */
 fun isReadOnArrival(outcome: MessageOutcome): Boolean = outcome == MessageOutcome.QUIET_INBOX || outcome == MessageOutcome.BLOCKED
 

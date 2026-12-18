@@ -8,6 +8,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 import androidx.core.app.RemoteInput
+import com.callguard.bridge.OverlayCard
 import com.callguard.core.PhoneNumber
 import kotlin.concurrent.thread
 
@@ -46,6 +47,7 @@ class MessageActionReceiver : BroadcastReceiver() {
 
             ACTION_CLOSE -> {
                 MessageNotifier.cancel(context, number)
+                OverlayCard.closeOtp(e164)
             }
 
             ACTION_MARK_READ -> {

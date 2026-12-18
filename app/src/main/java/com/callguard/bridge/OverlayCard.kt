@@ -29,6 +29,13 @@ import kotlin.math.roundToInt
  */
 object OverlayCard {
     private const val DISMISS_MILLIS = 6_000L
+    private const val OTP_TITLE_SP = 18f
+    private const val OTP_TITLE_SPACING = 0.055f
+    private const val OTP_BODY_SP = 14f
+    private const val OTP_BODY_LINES = 3
+    private const val OTP_GAP_DP = 6f
+    private const val OTP_CLOSE_SP = 12f
+    private const val OTP_CLOSE_SPACING = 0.14f
     private const val FADE_MILLIS = 160L
     private const val CHANNEL_ID = "caller_id"
     private const val NOTIFICATION_ID = 4217
@@ -44,6 +51,8 @@ object OverlayCard {
     private class Shown(
         val context: Context,
         val root: View,
+        /** E.164 number of the OTP text this card shows. Null for a call card. */
+        val otpNumber: String?,
     )
 
     private val main = Handler(Looper.getMainLooper())
@@ -69,29 +78,79 @@ object OverlayCard {
             }
             dismiss(animate = false)
             val card = buildCard(app, name, number, subtitle, spam)
-            val root =
-                FrameLayout(app).apply {
-                    val gutter = app.dp(16f)
-                    setPadding(gutter, 0, gutter, 0)
-                    addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
-                }
-            card.setOnClickListener { if (shown?.root === root) dismiss(animate = true) }
-            try {
-                app.getSystemService(WindowManager::class.java).addView(root, layoutParams(app))
-            } catch (e: RuntimeException) {
-                // the window was refused, for example BadTokenException
+            if (!present(app, card, layoutParams(app), otpNumber = null, onTap = { dismiss(animate = true) })) {
                 notifyFallback(app, name, number, subtitle, spam)
                 return@onMain
             }
-            shown = Shown(app, root)
-            root.alpha = 0f
-            root
-                .animate()
-                .alpha(1f)
-                .setDuration(FADE_MILLIS)
-                .start()
             main.postDelayed(autoDismiss, DISMISS_MILLIS)
         }
+    }
+
+    /**
+     * Persistent card for an OTP text: sender, text and a Close button. It has no timeout and does not close on a
+     * touch outside. It stays until Close is tapped or [closeOtp] is called for [number]. Tapping the card calls
+     * [onOpen] and leaves it on screen. A new OTP card replaces the card on screen. Safe to call from any thread.
+     */
+    fun showOtp(
+        context: Context,
+        number: String,
+        title: String,
+        body: String,
+        onOpen: () -> Unit,
+        onClose: () -> Unit,
+    ) {
+        val app = context.applicationContext
+        onMain {
+            if (!canShow(app)) return@onMain
+            dismiss(animate = false)
+            val card =
+                buildOtpCard(app, title, body) {
+                    closeOtp(number)
+                    onClose()
+                }
+            val params = layoutParams(app, WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL)
+            present(app, card, params, otpNumber = number, onTap = onOpen)
+        }
+    }
+
+    /** Removes the OTP card for [number] when it is on screen. Safe to call from any thread. */
+    fun closeOtp(number: String) =
+        onMain {
+            if (shown?.otpNumber == number) dismiss(animate = true)
+        }
+
+    /**
+     * Adds [card] in a full-width frame and fades it in. A tap on the card calls [onTap] while the card is still on
+     * screen. Returns false when the window was refused.
+     */
+    private fun present(
+        app: Context,
+        card: LinearLayout,
+        params: WindowManager.LayoutParams,
+        otpNumber: String?,
+        onTap: () -> Unit,
+    ): Boolean {
+        val root =
+            FrameLayout(app).apply {
+                val gutter = app.dp(16f)
+                setPadding(gutter, 0, gutter, 0)
+                addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
+            }
+        card.setOnClickListener { if (shown?.root === root) onTap() }
+        try {
+            app.getSystemService(WindowManager::class.java).addView(root, params)
+        } catch (e: RuntimeException) {
+            // the window was refused, for example BadTokenException
+            return false
+        }
+        shown = Shown(app, root, otpNumber)
+        root.alpha = 0f
+        root
+            .animate()
+            .alpha(1f)
+            .setDuration(FADE_MILLIS)
+            .start()
+        return true
     }
 
     private fun dismiss(animate: Boolean) {
@@ -118,13 +177,18 @@ object OverlayCard {
         }
     }
 
-    private fun layoutParams(context: Context): WindowManager.LayoutParams =
+    private fun layoutParams(
+        context: Context,
+        extraFlags: Int = 0,
+    ): WindowManager.LayoutParams =
         WindowManager
             .LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.WRAP_CONTENT,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                    extraFlags,
                 PixelFormat.TRANSLUCENT,
             ).apply {
                 gravity = Gravity.TOP
@@ -206,6 +270,66 @@ object OverlayCard {
                     LinearLayout.LayoutParams(context.dp(8f), context.dp(8f)).apply { marginStart = context.dp(8f) },
                 )
             }
+        }
+    }
+
+    /** Card for an OTP text: the sender, the text, and a Close button. */
+    private fun buildOtpCard(
+        context: Context,
+        title: String,
+        body: String,
+        onClose: () -> Unit,
+    ): LinearLayout {
+        val res = context.resources
+        return LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panel(context, SURFACE, radiusDp = 24f, strokeDp = 1f, strokeColor = DIVIDER)
+            val pad = context.dp(14f)
+            setPadding(pad, pad, pad, pad)
+            contentDescription = "One-time code from $title"
+            addView(
+                TextView(context).apply {
+                    text = title.uppercase()
+                    typeface = res.getFont(R.font.doto_black)
+                    textSize = OTP_TITLE_SP
+                    letterSpacing = OTP_TITLE_SPACING
+                    setTextColor(WHITE)
+                    isSingleLine = true
+                    ellipsize = TextUtils.TruncateAt.END
+                    includeFontPadding = false
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
+            addView(
+                TextView(context).apply {
+                    text = body
+                    typeface = res.getFont(R.font.space_mono_regular)
+                    textSize = OTP_BODY_SP
+                    setTextColor(WHITE)
+                    maxLines = OTP_BODY_LINES
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                    topMargin = context.dp(OTP_GAP_DP)
+                },
+            )
+            addView(
+                TextView(context).apply {
+                    text = "CLOSE"
+                    typeface = res.getFont(R.font.space_mono_regular)
+                    textSize = OTP_CLOSE_SP
+                    letterSpacing = OTP_CLOSE_SPACING
+                    setTextColor(WHITE)
+                    setPadding(context.dp(12f), context.dp(8f), context.dp(12f), context.dp(8f))
+                    setOnClickListener { onClose() }
+                },
+                LinearLayout
+                    .LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply {
+                        gravity = Gravity.END
+                        topMargin = context.dp(8f)
+                    },
+            )
         }
     }
 
