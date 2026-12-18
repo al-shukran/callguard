@@ -5,6 +5,13 @@ name: Instrumented
 on:
   push:
     branches: [master]
+    # Docs-only pushes skip the emulator job. Keep this list in step with ci.yml.
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'store/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
   schedule:
     # 02:00 IST (UTC+5:30) every night.
     - cron: '30 20 * * *'

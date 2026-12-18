@@ -51,7 +51,7 @@ A pull request is test-only when its branch name starts with `test/`, or when it
 
 The Instrumented Tests job runs from `.github/workflows/instrumented.yml`. It does not run on every pull request. It runs:
 
-- On every push to `master`.
+- On every push to `master` that changes a file outside the docs paths below.
 - Every night at 02:00 IST (cron `30 20 * * *`, in UTC).
 - When someone starts it by hand from the Actions tab.
 - When a maintainer comments `/instrumented` on a pull request.
@@ -69,6 +69,8 @@ Run the style gates before you push. ktlint fixes most formatting complaints on 
 detekt reads its rules from `config/detekt/detekt.yml` and its baseline from `config/detekt/baseline.xml`; both files are in the tree.
 
 The detekt pin is `2.0.0-alpha.6`, a pre-release, and that is deliberate rather than an oversight. The only stable line, 1.23.x, ships a Kotlin 2.0-era compiler and cannot parse this project's Kotlin 2.4.10 sources; its bundled copy of the IntelliJ `JavaVersion` parser also throws `IllegalArgumentException: 26.0.2.1` on JDK 25 and newer, and upstream has stated that JDK 25 support will not be backported to 1.x. The 2.0.0 alphas are the only releases that match Kotlin 2.4.10, AGP 9.3.1 and a modern JDK. Leave the exception when a Dependabot or reviewer flags it, and move to `2.0.0` once it goes final.
+
+Docs-only changes skip the heavy jobs. The `Detect code changes` job in `ci.yml` sets `code` to `false` when every changed file matches one of these docs paths: `**/*.md`, `docs/**`, `store/**`, `LICENSE`, or `.github/ISSUE_TEMPLATE/**`. When `code` is `false`, the Static checks, Unit tests, Android lint, and Debug build jobs are skipped. A skipped job counts as passed for required checks, so a docs-only pull request can merge. Scope always runs. `instrumented.yml` lists the same paths in `on.push.paths-ignore`.
 
 ## Commit style
 
