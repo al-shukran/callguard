@@ -31,6 +31,10 @@ internal object Rules {
         )
     private val codeRe = Regex("""(?<![\d.,])\d{4,8}(?!\d|[.,]\d)""")
     private val letterWordRe = Regex("""\p{L}+""")
+
+    /** The first OTP-length number in [raw], found the way the OTP rule finds it. Null when there is none. */
+    fun otpCode(raw: String): String? = codeRe.find(TextNormalizer.normalize(raw).folded)?.value
+
     private val financeRe =
         Regex(
             """\b(?:trade executed|contract note|mutual fund|(?:debit|credit) card|a/c|avl bal|available bal|""" +
