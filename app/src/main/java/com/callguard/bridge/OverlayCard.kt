@@ -4,14 +4,19 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ClipData
+import android.content.ClipDescription
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PersistableBundle
 import android.text.TextUtils
+import android.text.format.DateFormat
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
@@ -32,23 +37,42 @@ import kotlin.math.roundToInt
  */
 object OverlayCard {
     private const val DISMISS_MILLIS = 6_000L
-    private const val OTP_RADIUS_DP = 20f
-    private const val OTP_PAD_DP = 20f
-    private const val OTP_SENDER_SP = 12f
-    private const val OTP_SENDER_SPACING = 0.08f
-    private const val OTP_CODE_SP = 44f
-    private const val OTP_CODE_SPACING = 0.04f
-    private const val OTP_BODY_SP = 14f
+    private const val OTP_CARD_RADIUS_DP = 20f
+    private const val OTP_INSET_DP = 8f
+    private const val OTP_PANEL_RADIUS_DP = 14f
+    private const val OTP_PANEL_PAD_DP = 16f
+    private const val OTP_HEADER_DP = 48f
+    private const val OTP_CLOSE_SP = 28f
+    private const val OTP_HEADER_PAD_DP = 24f
+    private const val OTP_AVATAR_DP = 40f
+    private const val OTP_AVATAR_GAP_DP = 12f
+    private const val OTP_CODE_GAP_DP = 12f
+    private const val OTP_HINT_GAP_DP = 2f
+    private const val OTP_RULE_GAP_DP = 14f
+    private const val OTP_ACTION_DP = 48f
+    private const val OTP_ACTION_GAP_DP = 12f
+    private const val OTP_ACTION_RADIUS_DP = 12f
+    private const val OTP_CODE_SP = 32f
+    private const val OTP_CODE_SPACING = 0.02f
+    private const val OTP_NAME_SP = 16f
+    private const val OTP_HINT_SP = 13f
     private const val OTP_BODY_LINES = 3
-    private const val OTP_GAP_DP = 8f
-    private const val OTP_ROW_GAP_DP = 16f
-    private const val OTP_TOUCH_DP = 48f
-    private const val OTP_BUTTON_PAD_DP = 16f
-    private const val OTP_BUTTON_RADIUS_DP = 12f
-    private const val OTP_BUTTON_SP = 12f
-    private const val OTP_BUTTON_SPACING = 0.06f
+    private const val OTP_HEADER_SP = 13f
+    private const val OTP_TIME_SP = 12f
+    private const val OTP_AVATAR_SP = 15f
+    private const val OTP_ACTION_SP = 15f
+    private const val OTP_COPIED_MILLIS = 1_500L
+    private const val OTP_COPY_LABEL = "Copy OTP"
+    private const val OTP_COPIED_LABEL = "Copied"
+    private const val OTP_HINT = "Don't share your OTP with anyone"
     private const val MATCH = LinearLayout.LayoutParams.MATCH_PARENT
     private const val WRAP = LinearLayout.LayoutParams.WRAP_CONTENT
+    private val OTP_ACCENT = Color.parseColor("#17784A")
+    private val OTP_ACCENT_TINT = Color.parseColor("#E3F1EA")
+    private val OTP_PANEL = Color.parseColor("#F5F5F7")
+    private val OTP_INK = Color.parseColor("#141416")
+    private val OTP_MUTED = Color.parseColor("#5C5C60")
+    private val OTP_RULE = Color.parseColor("#E0E0E4")
     private const val FADE_MILLIS = 160L
     private const val CHANNEL_ID = "caller_id"
     private const val NOTIFICATION_ID = 4217
@@ -71,6 +95,7 @@ object OverlayCard {
     private val main = Handler(Looper.getMainLooper())
     private val autoDismiss = Runnable { dismiss(animate = true) }
     private var shown: Shown? = null
+    private var otpShown: Shown? = null
 
     /** True once the user has allowed CallGuard to draw over other apps. */
     fun canShow(context: Context): Boolean = android.provider.Settings.canDrawOverlays(context)
@@ -89,7 +114,7 @@ object OverlayCard {
                 notifyFallback(app, name, number, subtitle, spam)
                 return@onMain
             }
-            dismiss(animate = false)
+            replaceSlots(CardSlot.CALL)
             val card = buildCard(app, name, number, subtitle, spam)
             if (!present(app, card, layoutParams(app), otpNumber = null, onTap = { dismiss(animate = true) })) {
                 notifyFallback(app, name, number, subtitle, spam)
@@ -100,9 +125,10 @@ object OverlayCard {
     }
 
     /**
-     * Persistent card for an OTP text: sender, text and a Close button. It has no timeout and does not close on a
-     * touch outside. It stays until Close is tapped or [closeOtp] is called for [number]. Tapping the card calls
-     * [onOpen] and leaves it on screen. A new OTP card replaces the card on screen. Safe to call from any thread.
+     * Persistent card for an OTP text: sender, code or text, and COPY and CLOSE. It has no timeout and does not
+     * close on a touch outside. It stays until CLOSE is tapped or [closeOtp] is called for [number]. Tapping the
+     * card calls [onOpen] and leaves it on screen. A new OTP card replaces the previous OTP card. A call card never
+     * removes it. Safe to call from any thread.
      */
     fun showOtp(
         context: Context,
@@ -115,7 +141,7 @@ object OverlayCard {
         val app = context.applicationContext
         onMain {
             if (!canShow(app)) return@onMain
-            dismiss(animate = false)
+            replaceSlots(CardSlot.OTP)
             val code = Rules.otpCode(body)
             val card =
                 buildOtpCard(
@@ -137,7 +163,7 @@ object OverlayCard {
     /** Removes the OTP card for [number] when it is on screen. Safe to call from any thread. */
     fun closeOtp(number: String) =
         onMain {
-            if (shown?.otpNumber == number) dismiss(animate = true)
+            if (otpShown?.otpNumber == number) dismissOtp(animate = true)
         }
 
     /**
@@ -157,14 +183,15 @@ object OverlayCard {
                 setPadding(gutter, 0, gutter, 0)
                 addView(card, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT))
             }
-        card.setOnClickListener { if (shown?.root === root) onTap() }
+        card.setOnClickListener { if (shown?.root === root || otpShown?.root === root) onTap() }
         try {
             app.getSystemService(WindowManager::class.java).addView(root, params)
         } catch (e: RuntimeException) {
             // the window was refused, for example BadTokenException
             return false
         }
-        shown = Shown(app, root, otpNumber)
+        val entry = Shown(app, root, otpNumber)
+        if (otpNumber == null) shown = entry else otpShown = entry
         root.alpha = 0f
         root
             .animate()
@@ -174,10 +201,33 @@ object OverlayCard {
         return true
     }
 
+    /** Removes the cards that a new card of [kind] replaces. */
+    private fun replaceSlots(kind: CardSlot) {
+        for (slot in slotsReplacedBy(kind)) {
+            when (slot) {
+                CardSlot.CALL -> dismiss(animate = false)
+                CardSlot.OTP -> dismissOtp(animate = false)
+            }
+        }
+    }
+
     private fun dismiss(animate: Boolean) {
         main.removeCallbacks(autoDismiss)
         val current = shown ?: return
         shown = null
+        remove(current, animate)
+    }
+
+    private fun dismissOtp(animate: Boolean) {
+        val current = otpShown ?: return
+        otpShown = null
+        remove(current, animate)
+    }
+
+    private fun remove(
+        current: Shown,
+        animate: Boolean,
+    ) {
         if (animate) {
             current.root
                 .animate()
@@ -294,7 +344,10 @@ object OverlayCard {
         }
     }
 
-    /** Card for an OTP text: the sender, the code (or the text when no code is found), and COPY and CLOSE. */
+    /**
+     * OTP card in the Truecaller layout: an accent card with a header (app name, time and Close), and a light panel
+     * with the sender, the code and a Copy OTP row. Without a code, the panel shows the text instead.
+     */
     private fun buildOtpCard(
         context: Context,
         title: String,
@@ -302,66 +355,21 @@ object OverlayCard {
         code: String?,
         onCopy: () -> Unit,
         onClose: () -> Unit,
-    ): LinearLayout {
-        val pad = context.dp(OTP_PAD_DP)
-        return LinearLayout(context).apply {
+    ): LinearLayout =
+        LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            background = panel(context, SURFACE, radiusDp = OTP_RADIUS_DP, strokeDp = 1f, strokeColor = DIVIDER)
-            setPadding(pad, pad, pad, pad)
+            background = panel(context, OTP_ACCENT, radiusDp = OTP_CARD_RADIUS_DP)
             contentDescription = "One-time code from $title"
-            addView(senderLine(context, title), matchWrapParams())
+            addView(otpHeader(context, onClose), LinearLayout.LayoutParams(MATCH, context.dp(OTP_HEADER_DP)))
+            val inset = context.dp(OTP_INSET_DP)
             addView(
-                codeOrText(context, code, body),
-                matchWrapParams().apply { topMargin = context.dp(OTP_GAP_DP) },
-            )
-            addView(
-                buttonRow(context, code, onCopy, onClose),
-                matchWrapParams().apply { topMargin = context.dp(OTP_ROW_GAP_DP) },
+                otpPanel(context, title, body, code, onCopy),
+                LinearLayout.LayoutParams(MATCH, WRAP).apply { setMargins(inset, 0, inset, inset) },
             )
         }
-    }
 
-    private fun senderLine(
+    private fun otpHeader(
         context: Context,
-        title: String,
-    ): TextView =
-        TextView(context).apply {
-            text = title.uppercase()
-            typeface = context.resources.getFont(R.font.space_mono_regular)
-            textSize = OTP_SENDER_SP
-            letterSpacing = OTP_SENDER_SPACING
-            setTextColor(TEXT_DIM)
-            isSingleLine = true
-            ellipsize = TextUtils.TruncateAt.END
-        }
-
-    /** The code in large type, or the full text in smaller type when no code is found. */
-    private fun codeOrText(
-        context: Context,
-        code: String?,
-        body: String,
-    ): TextView =
-        TextView(context).apply {
-            setTextColor(WHITE)
-            if (code != null) {
-                text = code
-                typeface = context.resources.getFont(R.font.space_mono_bold)
-                textSize = OTP_CODE_SP
-                letterSpacing = OTP_CODE_SPACING
-            } else {
-                text = body
-                typeface = context.resources.getFont(R.font.space_mono_regular)
-                textSize = OTP_BODY_SP
-                maxLines = OTP_BODY_LINES
-                ellipsize = TextUtils.TruncateAt.END
-            }
-        }
-
-    /** A label on the left, then COPY (only when a code is found) and CLOSE on the right. */
-    private fun buttonRow(
-        context: Context,
-        code: String?,
-        onCopy: () -> Unit,
         onClose: () -> Unit,
     ): LinearLayout =
         LinearLayout(context).apply {
@@ -369,53 +377,194 @@ object OverlayCard {
             gravity = Gravity.CENTER_VERTICAL
             addView(
                 TextView(context).apply {
-                    text = if (code != null) "ONE-TIME CODE" else ""
-                    typeface = context.resources.getFont(R.font.space_mono_regular)
-                    textSize = OTP_SENDER_SP
-                    letterSpacing = OTP_SENDER_SPACING
-                    setTextColor(TEXT_DIM)
+                    text = "CallGuard"
+                    typeface = Typeface.DEFAULT_BOLD
+                    textSize = OTP_HEADER_SP
+                    setTextColor(WHITE)
+                    setPadding(context.dp(OTP_HEADER_PAD_DP), 0, 0, 0)
                 },
-                LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
+                LinearLayout.LayoutParams(0, WRAP, 1f),
             )
-            if (code != null) {
-                val copy = actionButton(context, "COPY", RED, onCopy)
-                addView(copy, wrapParams().apply { marginEnd = context.dp(OTP_GAP_DP) })
-            }
-            addView(actionButton(context, "CLOSE", SURFACE_HIGH, onClose), wrapParams())
+            addView(
+                TextView(context).apply {
+                    text = "SMS • " + DateFormat.format("HH:mm", System.currentTimeMillis())
+                    typeface = Typeface.DEFAULT
+                    textSize = OTP_TIME_SP
+                    setTextColor(WHITE)
+                },
+                LinearLayout.LayoutParams(WRAP, WRAP),
+            )
+            addView(
+                LinearLayout(context).apply {
+                    gravity = Gravity.END or Gravity.CENTER_VERTICAL
+                    addView(
+                        TextView(context).apply {
+                            text = "×"
+                            typeface = Typeface.DEFAULT_BOLD
+                            textSize = OTP_CLOSE_SP
+                            setTextColor(WHITE)
+                            gravity = Gravity.CENTER
+                            contentDescription = "Close"
+                            setOnClickListener { onClose() }
+                        },
+                        LinearLayout.LayoutParams(context.dp(OTP_HEADER_DP), context.dp(OTP_HEADER_DP)),
+                    )
+                },
+                LinearLayout.LayoutParams(0, WRAP, 1f),
+            )
         }
 
-    private fun matchWrapParams() = LinearLayout.LayoutParams(MATCH, WRAP)
-
-    private fun wrapParams() = LinearLayout.LayoutParams(WRAP, WRAP)
-
-    /** A button at least [OTP_TOUCH_DP] high and wide, with a rounded fill. */
-    private fun actionButton(
+    private fun otpPanel(
         context: Context,
-        label: String,
-        fill: Int,
-        onClick: () -> Unit,
+        title: String,
+        body: String,
+        code: String?,
+        onCopy: () -> Unit,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            background = panel(context, OTP_PANEL, radiusDp = OTP_PANEL_RADIUS_DP)
+            val pad = context.dp(OTP_PANEL_PAD_DP)
+            setPadding(pad, pad, pad, pad)
+            addView(identityRow(context, title), LinearLayout.LayoutParams(MATCH, WRAP))
+            if (code == null) {
+                addView(
+                    bodyText(context, body),
+                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_CODE_GAP_DP) },
+                )
+            } else {
+                addView(
+                    codeText(context, code),
+                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_CODE_GAP_DP) },
+                )
+                addView(
+                    hintText(context),
+                    LinearLayout.LayoutParams(MATCH, WRAP).apply { topMargin = context.dp(OTP_HINT_GAP_DP) },
+                )
+                addView(
+                    View(context).apply { setBackgroundColor(OTP_RULE) },
+                    LinearLayout.LayoutParams(MATCH, context.dp(1f)).apply { topMargin = context.dp(OTP_RULE_GAP_DP) },
+                )
+                addView(
+                    copyButton(context, onCopy),
+                    LinearLayout.LayoutParams(MATCH, context.dp(OTP_ACTION_DP)).apply {
+                        topMargin = context.dp(OTP_ACTION_GAP_DP)
+                    },
+                )
+            }
+        }
+
+    /** Round avatar with the sender's first letter, or "#" for a number. Then the sender's name. */
+    private fun identityRow(
+        context: Context,
+        title: String,
+    ): LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val letter = title.firstOrNull { it.isLetter() }?.uppercaseChar()?.toString() ?: "#"
+            addView(
+                FrameLayout(context).apply {
+                    background =
+                        GradientDrawable().apply {
+                            shape = GradientDrawable.OVAL
+                            setColor(OTP_ACCENT)
+                        }
+                    addView(
+                        TextView(context).apply {
+                            text = letter
+                            typeface = Typeface.DEFAULT_BOLD
+                            textSize = OTP_AVATAR_SP
+                            setTextColor(WHITE)
+                            gravity = Gravity.CENTER
+                        },
+                        FrameLayout.LayoutParams(MATCH, MATCH),
+                    )
+                },
+                LinearLayout.LayoutParams(context.dp(OTP_AVATAR_DP), context.dp(OTP_AVATAR_DP)).apply {
+                    marginEnd = context.dp(OTP_AVATAR_GAP_DP)
+                },
+            )
+            addView(
+                TextView(context).apply {
+                    text = title
+                    typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                    textSize = OTP_NAME_SP
+                    setTextColor(OTP_INK)
+                    isSingleLine = true
+                    ellipsize = TextUtils.TruncateAt.END
+                },
+                LinearLayout.LayoutParams(0, WRAP, 1f),
+            )
+        }
+
+    private fun codeText(
+        context: Context,
+        code: String,
     ): TextView =
         TextView(context).apply {
-            text = label
-            typeface = context.resources.getFont(R.font.space_mono_regular)
-            textSize = OTP_BUTTON_SP
-            letterSpacing = OTP_BUTTON_SPACING
-            setTextColor(WHITE)
-            gravity = Gravity.CENTER
-            minWidth = context.dp(OTP_TOUCH_DP)
-            minHeight = context.dp(OTP_TOUCH_DP)
-            setPadding(context.dp(OTP_BUTTON_PAD_DP), 0, context.dp(OTP_BUTTON_PAD_DP), 0)
-            background = panel(context, fill, radiusDp = OTP_BUTTON_RADIUS_DP)
-            setOnClickListener { onClick() }
+            text = code
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = OTP_CODE_SP
+            letterSpacing = OTP_CODE_SPACING
+            setTextColor(OTP_INK)
+            isSingleLine = true
         }
 
-    /** Copies the one-time code to the clipboard. The card stays up. */
+    private fun hintText(context: Context): TextView =
+        TextView(context).apply {
+            text = OTP_HINT
+            typeface = Typeface.DEFAULT
+            textSize = OTP_HINT_SP
+            setTextColor(OTP_MUTED)
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.END
+        }
+
+    /** The full text, for a message with no code. */
+    private fun bodyText(
+        context: Context,
+        body: String,
+    ): TextView =
+        TextView(context).apply {
+            text = body
+            typeface = Typeface.DEFAULT
+            textSize = OTP_NAME_SP
+            setTextColor(OTP_INK)
+            maxLines = OTP_BODY_LINES
+            ellipsize = TextUtils.TruncateAt.END
+        }
+
+    /** Full-width tinted row with accent text. Shows "Copied" for a moment after a tap. The card stays up. */
+    private fun copyButton(
+        context: Context,
+        onCopy: () -> Unit,
+    ): TextView =
+        TextView(context).apply {
+            text = OTP_COPY_LABEL
+            typeface = Typeface.DEFAULT_BOLD
+            textSize = OTP_ACTION_SP
+            setTextColor(OTP_ACCENT)
+            gravity = Gravity.CENTER
+            background = panel(context, OTP_ACCENT_TINT, radiusDp = OTP_ACTION_RADIUS_DP)
+            setOnClickListener {
+                onCopy()
+                text = OTP_COPIED_LABEL
+                postDelayed({ text = OTP_COPY_LABEL }, OTP_COPIED_MILLIS)
+            }
+        }
+
+    /** Copies the one-time code to the clipboard. */
     private fun copyCode(
         context: Context,
         code: String,
     ) {
+        val clip = ClipData.newPlainText("One-time code", code)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            clip.description.extras = PersistableBundle().apply { putBoolean(ClipDescription.EXTRA_IS_SENSITIVE, true) }
+        }
         val clipboard = context.getSystemService(ClipboardManager::class.java)
-        clipboard.setPrimaryClip(ClipData.newPlainText("One-time code", code))
+        clipboard.setPrimaryClip(clip)
     }
 
     private fun panel(

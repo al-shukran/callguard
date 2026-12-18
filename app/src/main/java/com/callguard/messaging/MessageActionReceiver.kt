@@ -78,6 +78,12 @@ class MessageActionReceiver : BroadcastReceiver() {
         const val EXTRA_NUMBER = "com.callguard.extra.NUMBER"
         const val KEY_REPLY = "com.callguard.key.REPLY"
 
+        /** A request code per action and number, so each notification keeps its own PendingIntents. */
+        fun requestCode(
+            action: String,
+            e164: String,
+        ): Int = "$action|$e164".hashCode()
+
         /** An intent for [action] on the conversation with [e164]. The data URI keeps each sender's PendingIntent distinct. */
         fun intent(
             context: Context,

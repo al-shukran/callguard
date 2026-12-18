@@ -86,7 +86,7 @@ object MessageNotifier {
         val pending =
             PendingIntent.getBroadcast(
                 context,
-                0,
+                MessageActionReceiver.requestCode(MessageActionReceiver.ACTION_REPLY, number.e164),
                 MessageActionReceiver.intent(context, MessageActionReceiver.ACTION_REPLY, number.e164),
                 PendingIntent.FLAG_UPDATE_CURRENT or MUTABLE_FLAG,
             )
@@ -103,7 +103,7 @@ object MessageNotifier {
         val pending =
             PendingIntent.getBroadcast(
                 context,
-                0,
+                MessageActionReceiver.requestCode(MessageActionReceiver.ACTION_MARK_READ, number.e164),
                 MessageActionReceiver.intent(context, MessageActionReceiver.ACTION_MARK_READ, number.e164),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
@@ -117,7 +117,7 @@ object MessageNotifier {
         val pending =
             PendingIntent.getBroadcast(
                 context,
-                0,
+                MessageActionReceiver.requestCode(MessageActionReceiver.ACTION_CLOSE, number.e164),
                 MessageActionReceiver.intent(context, MessageActionReceiver.ACTION_CLOSE, number.e164),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
