@@ -28,8 +28,17 @@ object MessageHandler {
         }
         record(context, decision, body, timestamp)
         val mode = alertModeFor(decision.outcome)
-        MessageNotifier.post(context, decision.number, decision.name, body, mode, keepOpen = keepsOpen(decision.kind))
-        if (showsOtpCard(decision.kind, mode) && OverlayCard.canShow(context)) showOtpCard(context, decision, body)
+        val cardShown = OverlayCard.canShow(context)
+        MessageNotifier.post(
+            context,
+            decision.number,
+            decision.name,
+            body,
+            mode,
+            keepOpen = keepsOpen(decision.kind),
+            channel = shadeChannelFor(decision.kind, mode, overlayShown = cardShown),
+        )
+        if (showsOtpCard(decision.kind, mode) && cardShown) showOtpCard(context, decision, body)
     }
 
     private fun openThread(

@@ -22,6 +22,24 @@ fun showsOtpCard(
     mode: AlertMode,
 ): Boolean = keepsOpen(kind) && mode == AlertMode.SOUND
 
+/** Which channel the shade notification of a text uses. */
+enum class ShadeChannel { SOUND, SILENT, OTP_QUIET }
+
+/**
+ * An OTP text whose card is on screen posts to a quiet channel, so Android shows no heads-up popup over the card.
+ * Without the card, the text posts as any other text would.
+ */
+fun shadeChannelFor(
+    kind: SmsKind,
+    mode: AlertMode,
+    overlayShown: Boolean,
+): ShadeChannel =
+    when {
+        showsOtpCard(kind, mode) && overlayShown -> ShadeChannel.OTP_QUIET
+        mode == AlertMode.SILENT -> ShadeChannel.SILENT
+        else -> ShadeChannel.SOUND
+    }
+
 /** Quiet and blocked texts are stored already read, so they never show as unread. */
 fun isReadOnArrival(outcome: MessageOutcome): Boolean = outcome == MessageOutcome.QUIET_INBOX || outcome == MessageOutcome.BLOCKED
 

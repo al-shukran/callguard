@@ -19,6 +19,7 @@ import com.callguard.core.PhoneNumbers
 object MessageNotifier {
     private const val CHANNEL_SOUND = "messages"
     private const val CHANNEL_SILENT = "messages_silent"
+    private const val CHANNEL_OTP_QUIET = "otp_silent"
     private const val TAG_PREFIX = "sms:"
     private const val NOTIFICATION_ID = 0
 
@@ -32,13 +33,20 @@ object MessageNotifier {
         body: String,
         mode: AlertMode,
         keepOpen: Boolean,
+        channel: ShadeChannel,
     ) {
         if (mode == AlertMode.NONE) return
         val manager = NotificationManagerCompat.from(context)
         if (!manager.areNotificationsEnabled()) return
         ensureChannels(context)
 
-        val silent = mode == AlertMode.SILENT
+        val channelId =
+            when (channel) {
+                ShadeChannel.SOUND -> CHANNEL_SOUND
+                ShadeChannel.SILENT -> CHANNEL_SILENT
+                ShadeChannel.OTP_QUIET -> CHANNEL_OTP_QUIET
+            }
+        val quiet = channel != ShadeChannel.SOUND
         val open =
             PendingIntent.getActivity(
                 context,
@@ -48,14 +56,14 @@ object MessageNotifier {
             )
         val notification =
             NotificationCompat
-                .Builder(context, if (silent) CHANNEL_SILENT else CHANNEL_SOUND)
+                .Builder(context, channelId)
                 .setSmallIcon(android.R.drawable.stat_notify_chat)
                 .setContentTitle(name ?: PhoneNumbers.format(number))
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-                .setPriority(if (silent) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
-                .setSilent(silent)
+                .setPriority(if (quiet) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
+                .setSilent(quiet)
                 .setContentIntent(open)
                 .addAction(replyAction(context, number))
                 .addAction(markReadAction(context, number))
@@ -136,6 +144,13 @@ object MessageNotifier {
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_SILENT, "Silenced messages", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Texts from unknown senders while silence mode is on"
+                setSound(null, null)
+                enableVibration(false)
+            },
+        )
+        manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_OTP_QUIET, "OTP texts with card", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "OTP texts shown on the CallGuard card; the card replaces the heads-up popup"
                 setSound(null, null)
                 enableVibration(false)
             },
