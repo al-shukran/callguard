@@ -1,6 +1,6 @@
 # Cut a release
 
-Pushing a tag that starts with `v` builds a signed APK and publishes it as a GitHub Release. You need write access to the repository, a release keystore, and the four signing secrets already stored in the repository settings.
+Pushing a tag that starts with `v` builds a signed APK and publishes it as a GitHub Release. You need write access to the repository, a release keystore, and the four signing secrets already stored in the `release` environment.
 
 The release job builds and publishes; it does not run the tests. Merge to `master` and let CI pass first, since CI is what runs `ktlintCheck`, `detekt`, `lint`, `testDebugUnitTest`, and `assembleDebug`. The instrumented tests run on the push to `master`, from `instrumented.yml`.
 
@@ -31,7 +31,7 @@ On macOS this writes a single unwrapped line, which is what the workflow expects
 
 ## 4. Store the four secrets
 
-Add these under **Settings**, **Secrets and variables**, **Actions**, in the repository:
+Create the `release` environment under **Settings**, **Environments**. Give it required reviewers, and limit its deployment tags to `v*`. Add these as environment secrets, not repository secrets:
 
 | Secret | Value |
 |---|---|
@@ -43,7 +43,7 @@ Add these under **Settings**, **Secrets and variables**, **Actions**, in the rep
 With the GitHub CLI, the blob never touches your clipboard:
 
 ```bash
-gh secret set CALLGUARD_KEYSTORE_BASE64 < keystore.b64
+gh secret set CALLGUARD_KEYSTORE_BASE64 --env release < keystore.b64
 rm keystore.b64
 ```
 
@@ -58,7 +58,7 @@ git push origin v0.1.0
 
 ## What the workflow does
 
-`.github/workflows/release.yml` runs on a pushed tag matching `v*`, with write access to the repository contents, in the `release` environment. It stops first unless `master` already contains the tagged commit, so a tag on an unmerged branch builds nothing. Add required reviewers to the `release` environment under **Settings > Environments** so that each release waits for an approval before it can read the signing secrets.
+`.github/workflows/release.yml` runs on a pushed tag matching `v*`, with write access to the repository contents, in the `release` environment. It stops first unless `master` already contains the tagged commit. This catches a tag placed on the wrong commit. It is not a security boundary, because GitHub runs the workflow file of the tagged commit. The protected `release` environment is the boundary: required reviewers approve each release before the job can read the environment secrets.
 
 It stops before building if `CALLGUARD_KEYSTORE_BASE64` is empty, so a repository without signing secrets cannot publish an unsigned APK as a release. It then decodes the blob into a temporary keystore, runs `./gradlew assembleRelease` with the four values as environment variables, and uploads `app/build/outputs/apk/release/*.apk` to a published GitHub Release with generated release notes. The temporary keystore is deleted at the end whether the build passed or not.
 
@@ -70,7 +70,7 @@ Every update to an installed app has to carry the same signing key, so losing th
 
 ## Troubleshooting
 
-- **The job fails at "Check signing secret"**: `CALLGUARD_KEYSTORE_BASE64` is missing or empty. Secrets do not travel with a fork, so add all four in the repository you are tagging.
+- **The job fails at "Check signing secret"**: `CALLGUARD_KEYSTORE_BASE64` is missing or empty. Secrets do not travel with a fork, so add all four to the `release` environment of the repository you are tagging.
 - **The job fails at "Check the tag is on master"**: the tag points at a commit that `master` does not contain. Merge the release PR first, then tag the merge commit on `master`.
 - **Pushing the tag starts nothing**: the tag has to begin with `v`. A tag named `0.1.0` triggers no workflow; `v0.1.0` does.
 - **Gradle reports a keystore error during signing**: the alias or a password does not match the keystore. Check `CALLGUARD_KEY_ALIAS` first, then both passwords.

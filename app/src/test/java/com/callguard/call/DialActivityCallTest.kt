@@ -81,5 +81,17 @@ class DialActivityCallTest {
         assertEquals(0, outgoingCalls())
     }
 
+    @Test
+    fun aliasCallWithNoNumberDoesNotDialTheNumberOnScreen() {
+        val dial = Intent(Intent.ACTION_CALL_BUTTON, number)
+        val controller = Robolectric.buildActivity(DialActivity::class.java, dial).setup()
+        val alias = ComponentName(app.packageName, DialActivity.CALL_ALIAS)
+
+        controller.newIntent(Intent(Intent.ACTION_CALL).setComponent(alias))
+        controller.newIntent(Intent(Intent.ACTION_CALL, Uri.parse("tel:")).setComponent(alias))
+
+        assertEquals(0, outgoingCalls())
+    }
+
     private fun outgoingCalls(): Int = shadowOf(app.getSystemService(TelecomManager::class.java)).allOutgoingCalls.size
 }

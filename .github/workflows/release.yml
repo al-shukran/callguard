@@ -12,7 +12,7 @@ jobs:
   release:
     name: Build & Publish
     runs-on: ubuntu-latest
-    # Required reviewers on this environment (Settings > Environments) gate each release before it reads the secrets.
+    # The signing secrets belong in this environment, with required reviewers (Settings > Environments). That gates them.
     environment: release
     steps:
       - name: Checkout
@@ -21,7 +21,7 @@ jobs:
           # The tag check below needs master's history.
           fetch-depth: 0
 
-      # Only a commit that master already contains is released, so a v* tag on an unmerged branch builds nothing.
+      # Catches a v* tag on the wrong commit. Not a security boundary: the tagged commit supplies this file.
       - name: Check the tag is on master
         run: bash .github/scripts/release-ref-check.sh "$GITHUB_SHA" origin/master
 

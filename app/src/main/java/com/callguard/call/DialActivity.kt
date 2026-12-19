@@ -80,7 +80,8 @@ class DialActivity : ComponentActivity() {
 
     /** Places the call at once for a CALL through [CALL_ALIAS] that names a number. */
     private fun callIfAsked(intent: Intent) {
-        if (placesCallAtOnce(intent) && number.isNotBlank()) requestCall(number)
+        val named = numberFrom(intent)
+        if (placesCallAtOnce(intent) && named.isNotBlank()) requestCall(named)
     }
 
     override fun onResume() {

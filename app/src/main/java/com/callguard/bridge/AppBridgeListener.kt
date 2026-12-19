@@ -139,6 +139,7 @@ class AppBridgeListener : NotificationListenerService() {
                 subText = text(Notification.EXTRA_SUB_TEXT),
                 bigText = text(Notification.EXTRA_BIG_TEXT),
                 conversationTitle = text(Notification.EXTRA_CONVERSATION_TITLE),
+                isGroup = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION),
                 actionTitles = n.actions.orEmpty().map { it.title?.toString() },
             )
         } catch (e: RuntimeException) {
@@ -158,13 +159,15 @@ internal class Note(
     val bigText: String?,
     val conversationTitle: String?,
     val actionTitles: List<String?>,
+    val isGroup: Boolean = false,
 ) {
     fun allLines(): List<String?> = listOf(title, text, bigText, subText, conversationTitle)
 
     /**
      * The sender's "~ Name" profile name, read from the title only. WhatsApp writes the title, and the learned name is
      * stored only when the title also holds the number. The other fields carry what the sender wrote, so a message
-     * that starts with "~ Bank" never names its sender.
+     * that starts with "~ Bank" never names its sender. A group's title is its subject, which a member wrote, so a
+     * group notification names nobody.
      */
-    fun profileName(): String? = BridgeParser.profileName(title)
+    fun profileName(): String? = if (isGroup || conversationTitle != null) null else BridgeParser.profileName(title)
 }

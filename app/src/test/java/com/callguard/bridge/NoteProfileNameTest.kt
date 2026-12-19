@@ -38,7 +38,7 @@ class NoteProfileNameTest {
     @Test
     fun tildeNameInOtherSenderFieldsIsNotLearned() {
         val forged = "~ Bank Support"
-        val note = note(title = "+91 98765 01234", subText = forged, bigText = forged, conversationTitle = forged)
+        val note = note(title = "+91 98765 01234", subText = forged, bigText = forged)
 
         assertNull(note.profileName())
     }
