@@ -39,7 +39,7 @@ The command records only the `aapt2` JAR of the host system. Add the `-linux`, `
 | Task | What it does | When to run it | Output |
 |---|---|---|---|
 | `assembleDebug` | Compiles and packages the debug build, signed with the debug key | Before installing or testing on a device; CI runs it last | `app/build/outputs/apk/debug/` |
-| `assembleRelease` | Packages the release build, signed with the release key when the four `CALLGUARD_*` variables are set, and with the debug key when they are not | Releasing; CI runs it on a `v*` tag | `app/build/outputs/apk/release/` |
+| `assembleRelease` | Packages the release build, signed with the release key when the four `CALLGUARD_*` variables are set, and left unsigned (`app-release-unsigned.apk`) when they are not | Releasing; CI runs it on a `v*` tag | `app/build/outputs/apk/release/` |
 | `testDebugUnitTest` | Runs every JVM test under `app/src/test`, including the Robolectric tests that need Android resources | Before every commit that changes a policy, a parser, or formatting | `app/build/reports/tests/testDebugUnitTest/` |
 | `connectedDebugAndroidTest` | Installs the debug app and runs the instrumented tests on a connected device or emulator | After a change to a screen or a service that unit tests cannot reach | `app/build/reports/androidTests/` |
 | `lint` | Runs Android lint on the default variant | Before a PR; CI runs it | `app/build/reports/lint-results-debug.html` and `.xml` |
@@ -81,7 +81,7 @@ The release signing config is built from four environment variables, all read by
 
 | Variable | Purpose |
 |---|---|
-| `CALLGUARD_KEYSTORE` | Path to the keystore file. When it is unset, the release build is signed with the debug key and `assembleRelease` still succeeds. |
+| `CALLGUARD_KEYSTORE` | Path to the keystore file. When it is unset, `assembleRelease` still succeeds and writes an unsigned APK. It is never signed with the debug key. |
 | `CALLGUARD_KEYSTORE_PASSWORD` | Keystore password |
 | `CALLGUARD_KEY_ALIAS` | Key alias |
 | `CALLGUARD_KEY_PASSWORD` | Key password |

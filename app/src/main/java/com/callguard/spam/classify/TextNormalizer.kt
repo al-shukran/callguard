@@ -18,9 +18,15 @@ internal object TextNormalizer {
         "com|in|co|net|org|gov|edu|info|biz|io|ly|me|gl|gd|gy|cc|to|is|tk|ml|ga|cf|gq|pw|xyz|top|site|online|app|" +
             "link|click|live|shop|club|store|win|bid|loan|cash|work|today|vip|icu|ru|cn|us|uk|ai|tv|ws|mobi|pro|sbs"
 
+    /**
+     * java.util.regex recurses once per repeat of the (label.) group, so the count is capped at the DNS limit of 127.
+     * Without the cap, a long run such as "a.a.a." overflows the stack of the SMS thread. Each label is not empty, so
+     * an ellipsis in "Call me...in 10" makes no host.
+     */
     private val urlRe =
         Regex(
-            """(?:https?://|www\.)\S+|(?<![\p{L}\p{N}@/.\-])(?:[a-z0-9\-]+\.)+(?:$TLDS)(?![\p{L}\p{N}])(?:/\S*)?""",
+            """(?:https?://|www\.)\S+|""" +
+                """(?<![\p{L}\p{N}@/.\-])(?:[a-z0-9\-]+\.){1,127}(?:$TLDS)(?![\p{L}\p{N}])(?:/\S*)?""",
         )
     private val amountRe = Regex("""(?:₹|(?<![\p{L}\p{N}])(?:rs|inr)\.?)\s*\d[\d,]*(?:\.\d+)?""")
     private val wordRe = Regex("""[\p{L}\p{N}@$]+""")

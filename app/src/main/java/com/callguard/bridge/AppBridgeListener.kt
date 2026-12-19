@@ -13,6 +13,7 @@ import com.callguard.data.CacheEntry
 import com.callguard.data.CallLogEntry
 import com.callguard.data.Direction
 import com.callguard.identity.APP_ORIGIN_PREFIX
+import com.callguard.identity.CNAP_ORIGIN
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 
@@ -89,9 +90,7 @@ class AppBridgeListener : NotificationListenerService() {
     /** The number in the title. The text is searched only when the title is blank, so a saved name is never second-guessed. */
     private fun numberOf(note: Note): PhoneNumber? = BridgeParser.numberIn(note.title) ?: if (note.title == null) BridgeParser.numberIn(note.text) else null
 
-    private fun Note.profileName(): String? = listOf(title, text, subText, conversationTitle, bigText).firstNotNullOfOrNull(BridgeParser::profileName)
-
-    /** Stores "~ name" for the number. A name learned from a call or SMS is kept; only app-origin entries are replaced. */
+    /** Stores "~ name" for the number. A name learned from an SMS is kept; app and old CNAP entries are replaced. */
     private fun learnName(
         graph: AppGraph,
         number: PhoneNumber,
@@ -100,7 +99,8 @@ class AppBridgeListener : NotificationListenerService() {
         seenAt: Long,
     ) {
         val known = graph.repos.cache.get(number)
-        if (known != null && !known.origin.startsWith(APP_ORIGIN_PREFIX)) return
+        val replaceable = known == null || known.origin.startsWith(APP_ORIGIN_PREFIX) || known.origin == CNAP_ORIGIN
+        if (!replaceable) return
         graph.repos.cache.put(CacheEntry(number.e164, name, APP_ORIGIN_PREFIX + pkg, seenAt))
     }
 
@@ -139,6 +139,7 @@ class AppBridgeListener : NotificationListenerService() {
                 subText = text(Notification.EXTRA_SUB_TEXT),
                 bigText = text(Notification.EXTRA_BIG_TEXT),
                 conversationTitle = text(Notification.EXTRA_CONVERSATION_TITLE),
+                isGroup = extras.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION),
                 actionTitles = n.actions.orEmpty().map { it.title?.toString() },
             )
         } catch (e: RuntimeException) {
@@ -147,7 +148,7 @@ class AppBridgeListener : NotificationListenerService() {
 }
 
 /** The text of one notification, copied out so the work can leave the main thread. */
-private class Note(
+internal class Note(
     val key: String,
     val pkg: String,
     val postTime: Long,
@@ -158,6 +159,15 @@ private class Note(
     val bigText: String?,
     val conversationTitle: String?,
     val actionTitles: List<String?>,
+    val isGroup: Boolean = false,
 ) {
     fun allLines(): List<String?> = listOf(title, text, bigText, subText, conversationTitle)
+
+    /**
+     * The sender's "~ Name" profile name, read from the title only. WhatsApp writes the title, and the learned name is
+     * stored only when the title also holds the number. The other fields carry what the sender wrote, so a message
+     * that starts with "~ Bank" never names its sender. A group's title is its subject, which a member wrote, so a
+     * group notification names nobody.
+     */
+    fun profileName(): String? = if (isGroup || conversationTitle != null) null else BridgeParser.profileName(title)
 }

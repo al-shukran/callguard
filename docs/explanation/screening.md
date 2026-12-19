@@ -53,7 +53,7 @@ The record has to outlive the call because an outgoing call can be screened afte
 
 Nothing in this section delays the call, because all of it runs after the response was sent.
 
-The call is logged with the answer that went out, and a CNAP name is learned into the cache with origin `call`. For an incoming call with a number, the service then posts either a caller ID card or a blocked notice. The card shows the name or `UNKNOWN`, the number, the source, the confidence, and the spam score when the number is likely spam.
+The call is logged with the answer that went out. A CNAP name is shown for that call only and is not stored in the cache: the caller's carrier sets it, so it is not proof of identity for a later call or text. Entries with origin `call` that version 0.2.0 and earlier stored are never read. For an incoming call with a number, the service then posts either a caller ID card or a blocked notice. The card shows the name or `UNKNOWN`, the number, the source, the confidence, and the spam score when the number is likely spam.
 
 Three conditions change that. A blocked call gets a low-importance notice on the `blocked` channel and no card. While CallGuard holds the dialer role, no card and no overlay are posted, because the in-call screen already shows who is calling. The overlay card appears only with the overlay permission; without it, `OverlayCard` posts a heads-up notification on the `caller_id` channel instead.
 

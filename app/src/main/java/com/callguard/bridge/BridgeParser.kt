@@ -29,6 +29,13 @@ object BridgeParser {
 
     private const val MAX_NAME_LENGTH = 40
 
+    /**
+     * Only this many characters of a field are searched for a profile name. The name pattern repeats a group, and
+     * java.util.regex recurses once per repeat, so thousands of "a " would overflow the stack. A name is at most
+     * [MAX_NAME_LENGTH] characters, so the limit drops nothing that could be learned.
+     */
+    private const val MAX_FIELD_LENGTH = 200
+
     /** A call category, an "Incoming voice/video call" line, or a call-style action such as Answer or Decline. */
     fun isCall(
         category: String?,
@@ -63,7 +70,7 @@ object BridgeParser {
     fun profileName(raw: String?): String? {
         val name =
             raw
-                ?.let { PROFILE_NAME.find(it.trim()) }
+                ?.let { PROFILE_NAME.find(it.trim().take(MAX_FIELD_LENGTH)) }
                 ?.groupValues
                 ?.get(1)
                 ?.trim() ?: return null

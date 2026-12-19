@@ -8,7 +8,6 @@ import com.callguard.CallGuardApp
 import com.callguard.call.Dialer
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
-import com.callguard.data.CacheEntry
 import com.callguard.data.CallLogEntry
 import com.callguard.data.Direction
 import com.callguard.identity.LookupContext
@@ -111,7 +110,7 @@ class CallGuardScreeningService : CallScreeningService() {
     }
 
     /**
-     * Logging, CNAP learning and the notices. Runs after the answer went out, so nothing here delays the call.
+     * Logging and the notices. Runs after the answer went out, so nothing here delays the call.
      * The log records the answer that was actually sent, which may be the deadline fallback.
      */
     private fun afterAnswer(
@@ -135,9 +134,6 @@ class CallGuardScreeningService : CallScreeningService() {
                     timestamp = call.arrivedAt,
                 ),
             )
-        }
-        if (number != null && call.cnap != null) {
-            runCatching { graph.repos.cache.put(CacheEntry(number.e164, call.cnap, "call", System.currentTimeMillis())) }
         }
         if (call.direction == Direction.INCOMING && number != null) {
             runCatching {

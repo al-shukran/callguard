@@ -29,9 +29,9 @@ object DemoData {
                 .toEpochMilli()
 
         listOf(
-            CacheEntry("+919820011223", "Priya Sharma", "call", now),
+            CacheEntry("+919820011223", "Priya Sharma", "sms", now),
             CacheEntry("+918827014569", "Vikram Rao", "sms", now),
-            CacheEntry("+919824406619", "Tara Shah", "call", now),
+            CacheEntry("+919824406619", "Tara Shah", "sms", now),
         ).forEach { repos.cache.put(it) }
 
         // Today's calls step back 25 minutes from now and never go before midnight.

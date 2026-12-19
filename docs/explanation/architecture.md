@@ -67,7 +67,7 @@ Settings take the same route at a smaller scale: one SharedPreferences file name
 ## Contracts that hold across packages
 
 - A log entry records the outcome that actually happened. A screened call logs `ALLOWED`, `SILENCED`, or `BLOCKED`; a call screening never answered logs `OUTGOING`, `ALLOWED`, or `MISSED`, where a declined call counts as missed. Message outcomes are the four `MessageOutcome` values.
-- A cache entry carries an origin, and the origin is the only thing that distinguishes a name learned from a call or a text from one learned from an app. An entry whose origin is `call` and one whose origin starts with `app:` are read by different sources.
+- A cache entry carries an origin, and the origin is the only thing that distinguishes a name learned from a text from one learned from an app. An entry whose origin is `sms` and one whose origin starts with `app:` are read by different sources. An entry whose origin is `call` holds a carrier (CNAP) name stored by version 0.2.0 or earlier, and no source reads it.
 - A reputation entry carries its source, and only a `USER` entry is exempt from `clearAll`, which is why the reset dialog promises that spam marks survive.
 - A missing permission never crashes a lookup. Provider reads catch their exceptions and return null or an empty list.
 - CallGuard never sends the phonebook anywhere. The app does not declare the `INTERNET` permission, so it could not if it tried.

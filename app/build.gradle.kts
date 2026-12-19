@@ -17,8 +17,8 @@ android {
         versionName = "0.2.0"
     }
 
-    // Release signing material never lives in the repo. CI exports the four variables below; when they are
-    // absent (a laptop build) the release build is signed with the debug key so assembleRelease still works.
+    // Release signing material never lives in the repo. CI exports the four variables below. When they are absent
+    // (a laptop build) the release APK is left unsigned (app-release-unsigned.apk), never signed with the debug key.
     val releaseKeystore = providers.environmentVariable("CALLGUARD_KEYSTORE")
     val signedForRelease = releaseKeystore.isPresent
 
@@ -36,7 +36,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName(if (signedForRelease) "release" else "debug")
+            if (signedForRelease) signingConfig = signingConfigs.getByName("release")
         }
     }
     buildFeatures {
