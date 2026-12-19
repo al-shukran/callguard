@@ -39,6 +39,7 @@ class DialActivityCallTest {
         assertTrue("no entry answers CALL", entries.isNotEmpty())
         entries.forEach {
             assertEquals(it.activityInfo.name, Manifest.permission.CALL_PHONE, it.activityInfo.permission)
+            assertEquals(DialActivity.CALL_ALIAS, it.activityInfo.name)
         }
     }
 

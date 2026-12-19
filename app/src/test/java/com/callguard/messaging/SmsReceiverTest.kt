@@ -1,6 +1,8 @@
 package com.callguard.messaging
 
+import android.Manifest
 import android.app.Application
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.provider.Telephony
@@ -30,10 +32,20 @@ class SmsReceiverTest {
     }
 
     @Test
-    fun smsReceivedBroadcastGivesItsText() {
-        val parts = smsParts(withPdu(Intent(Telephony.Sms.Intents.SMS_RECEIVED_ACTION)))
-        assertNotNull(parts)
-        assertEquals("hi", parts!!.single().body)
+    fun smsReceiversRequireBroadcastSms() {
+        listOf(SmsReceiver::class.java, SmsDeliverReceiver::class.java).forEach {
+            val info = app.packageManager.getReceiverInfo(ComponentName(app, it), 0)
+            assertEquals(it.name, Manifest.permission.BROADCAST_SMS, info.permission)
+        }
+    }
+
+    @Test
+    fun systemSmsBroadcastsGiveTheirText() {
+        listOf(Telephony.Sms.Intents.SMS_RECEIVED_ACTION, Telephony.Sms.Intents.SMS_DELIVER_ACTION).forEach {
+            val parts = smsParts(withPdu(Intent(it)))
+            assertNotNull(it, parts)
+            assertEquals("hi", parts!!.single().body)
+        }
     }
 
     @Test
