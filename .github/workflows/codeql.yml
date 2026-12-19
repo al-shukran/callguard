@@ -66,9 +66,12 @@ jobs:
           languages: java-kotlin
           build-mode: manual
 
-      # CodeQL extracts the sources while kotlinc and javac run, so the build cache must not serve the compile tasks.
+      # CodeQL extracts the sources while kotlinc and javac run, so the build cache must not serve the compile tasks, and
+      # kotlinc runs inside the traced Gradle process instead of a separate Kotlin daemon.
       - name: Compile the app
-        run: ./gradlew --no-daemon --no-build-cache :app:compileDebugKotlin :app:compileDebugJavaWithJavac
+        run: >-
+          ./gradlew --no-daemon --no-build-cache -Pkotlin.compiler.execution.strategy=in-process
+          :app:compileDebugKotlin :app:compileDebugJavaWithJavac
 
       - name: Analyze
         uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
