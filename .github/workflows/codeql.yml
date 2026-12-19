@@ -1,10 +1,16 @@
 name: CodeQL
 
-# TEMPORARY diagnostic run for #53; replaced before review.
+# Code scanning for the workflows (actions) and the app (java-kotlin). It runs on every push to master, once a week, on
+# demand, and on a pull request only when that pull request changes this file, so it adds no job to other pull requests.
 on:
+  push:
+    branches: [master]
   pull_request:
     branches: [master]
     paths: ['.github/workflows/codeql.yml']
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -14,22 +20,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  probe:
-    name: Probe ${{ matrix.variant }}
+  actions:
+    name: Analyze actions
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: actions
+          build-mode: none
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:actions
+
+  java-kotlin:
+    name: Analyze java-kotlin
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - variant: inproc
-            args: -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.compiler.runViaBuildToolsApi=false
-          - variant: outproc
-            args: -Pkotlin.compiler.execution.strategy=out-of-process -Pkotlin.compiler.runViaBuildToolsApi=false
-          - variant: default
-            args: ''
-          - variant: kgp
-            args: -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.compiler.runViaBuildToolsApi=false
     permissions:
       contents: read
       security-events: write
@@ -42,34 +60,21 @@ jobs:
       - name: Set up build
         uses: ./.github/actions/setup
 
-      - name: Use the Kotlin Android plugin instead of built-in Kotlin
-        if: matrix.variant == 'kgp'
-        run: |
-          printf '\nandroid.builtInKotlin=false\nandroid.newDsl=false\n' >> gradle.properties
-          sed -i 's/alias(libs.plugins.kotlin.compose) apply false/alias(libs.plugins.kotlin.compose) apply false\n    id("org.jetbrains.kotlin.android") version "2.4.10" apply false/' build.gradle.kts
-          sed -i '0,/alias(libs.plugins.kotlin.compose)/s//id("org.jetbrains.kotlin.android")\n    alias(libs.plugins.kotlin.compose)/' app/build.gradle.kts
-          head -8 build.gradle.kts app/build.gradle.kts
-
       - name: Initialize CodeQL
         uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         with:
           languages: java-kotlin
           build-mode: manual
 
+      # CodeQL extracts the sources while kotlinc and javac run, so the build cache must not serve the compile tasks.
       - name: Compile the app
-        run: ./gradlew --no-daemon --no-build-cache ${{ matrix.args }} :app:compileDebugKotlin :app:compileDebugJavaWithJavac
+        run: ./gradlew --no-daemon --no-build-cache :app:compileDebugKotlin :app:compileDebugJavaWithJavac
 
-      - name: Diagnostics
-        if: always()
-        run: |
-          set +e
-          echo "== java tools"; ls "$CODEQL_EXTRACTOR_JAVA_ROOT/tools"
-          if [ "${{ matrix.variant }}" = inproc ]; then echo "== tracing config"; cat "$CODEQL_EXTRACTOR_JAVA_ROOT/tools/tracing-config.lua"; fi
-          echo "== kt in source archive"; find "$CODEQL_EXTRACTOR_JAVA_SOURCE_ARCHIVE_DIR" -name '*.kt' | wc -l
-          echo "== trap files"; find "$CODEQL_EXTRACTOR_JAVA_TRAP_DIR" -type f | wc -l
-          find "$CODEQL_EXTRACTOR_JAVA_TRAP_DIR" -type f | head -20
-          echo "== logs"; find "$CODEQL_EXTRACTOR_JAVA_LOG_DIR" -type f | head -30
-          for f in $(find "$CODEQL_EXTRACTOR_JAVA_LOG_DIR" -type f | head -10); do echo "--- $f"; head -c 4000 "$f"; echo; done
-          echo "== tracer log kotlin lines"; grep -i -E 'kotlin|K2JVM|agent' "$CODEQL_TRACER_LOG" | head -60
-          echo "== tracer log java execs"; grep -E 'java' "$CODEQL_TRACER_LOG" | head -40
-          echo "== diagnostics"; find /home/runner/work/_temp/codeql_databases -path '*diagnostic*' -type f | head; cat $(find /home/runner/work/_temp/codeql_databases -path '*diagnostic*' -type f | head -5) 2>/dev/null | head -c 6000
+      # The analysis passes even when the database holds no Kotlin code, so fail here instead (#53).
+      - name: Check that every Kotlin source was extracted
+        run: bash .github/scripts/codeql-kotlin-check.sh "$CODEQL_EXTRACTOR_JAVA_SOURCE_ARCHIVE_DIR"
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:java-kotlin
