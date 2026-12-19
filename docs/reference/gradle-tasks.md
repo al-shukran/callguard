@@ -17,6 +17,20 @@ Run every command from the repository root, which is the Gradle root (`settings.
 | ktlint plugin and engine | 14.2.0 / 1.8.0 | `gradle/libs.versions.toml` |
 | detekt | 2.0.0-alpha.6, plugin id `dev.detekt` | `gradle/libs.versions.toml` |
 | JDK in CI | 21 | `.github/actions/setup/action.yml` |
+| Dependency checksums | SHA-256 of every artifact Gradle resolves | `gradle/verification-metadata.xml` |
+| Gradle distribution checksum | SHA-256 of `gradle-9.7.0-bin.zip` | `distributionSha256Sum` in `gradle/wrapper/gradle-wrapper.properties` |
+
+## Dependency verification
+
+Gradle checks the SHA-256 of every plugin, library and tool it downloads against `gradle/verification-metadata.xml`, and fails the build on a missing or different checksum. The wrapper checks the Gradle distribution against `distributionSha256Sum`. Sources and Javadoc JARs, which only the IDE downloads, are trusted without a checksum.
+
+After a change to `gradle/libs.versions.toml`, a plugin or the wrapper, regenerate the checksums with the tasks CI runs, then review the diff:
+
+```bash
+./gradlew --write-verification-metadata sha256 ktlintCheck detekt lint testDebugUnitTest assembleDebug assembleRelease assembleDebugAndroidTest
+```
+
+The command records only the `aapt2` JAR of the host system. Add the `-linux`, `-osx` and `-windows` entries for a new `aapt2` version by hand, with the SHA-256 of each JAR from Google Maven (`dl.google.com/dl/android/maven2`). For a new Gradle version, take `distributionSha256Sum` from `https://services.gradle.org/distributions/gradle-<version>-bin.zip.sha256`.
 
 ## Tasks
 
