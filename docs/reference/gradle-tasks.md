@@ -22,7 +22,9 @@ Run every command from the repository root, which is the Gradle root (`settings.
 
 ## Dependency verification
 
-Gradle checks the SHA-256 of every plugin, library and tool it downloads against `gradle/verification-metadata.xml`, and fails the build on a missing or different checksum. The wrapper checks the Gradle distribution against `distributionSha256Sum`. Sources and Javadoc JARs, which only the IDE downloads, are trusted without a checksum.
+Gradle checks the SHA-256 of every plugin, library and tool it downloads against `gradle/verification-metadata.xml`, and fails the build on a missing or different checksum. The wrapper checks the Gradle distribution against `distributionSha256Sum`. No artifact is trusted without a checksum, so an IDE request to download extra sources or Javadoc JARs fails verification; do not add a trust rule for them. `DependencyVerificationTest` fails when the metadata file, the distribution checksum or offline Robolectric is removed. `gradle/actions/setup-gradle` checks the wrapper JAR in CI.
+
+Unit tests run Robolectric offline. Gradle resolves its `android-all-instrumented` JAR, at the version `robolectricAndroidAll` in `gradle/libs.versions.toml`. Change that version with the Robolectric version or the SDK in `@Config`.
 
 After a change to `gradle/libs.versions.toml`, a plugin or the wrapper, regenerate the checksums with the tasks CI runs, then review the diff:
 
