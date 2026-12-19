@@ -83,7 +83,34 @@ tasks.withType<dev.detekt.gradle.DetektCreateBaselineTask>().configureEach {
     jvmTarget = detektJvmTarget
 }
 
+// Robolectric would download its android-all JAR itself, outside dependency verification. Gradle resolves it
+// instead, so the checksum in gradle/verification-metadata.xml is checked, and Robolectric runs offline.
+val robolectricRuntime: Configuration by configurations.creating {
+    isTransitive = false
+}
+val robolectricRuntimeDir = layout.buildDirectory.dir("robolectric-runtime")
+val syncRobolectricRuntime by tasks.registering(Sync::class) {
+    from(robolectricRuntime)
+    into(robolectricRuntimeDir)
+}
+
+tasks.withType<Test>().configureEach {
+    dependsOn(syncRobolectricRuntime)
+    inputs.files(robolectricRuntime).withPropertyName("robolectricRuntime").withPathSensitivity(PathSensitivity.NAME_ONLY)
+    // DependencyVerificationTest reads these files, so a change to them must run the tests again.
+    inputs
+        .files(
+            rootProject.file("gradle/verification-metadata.xml"),
+            rootProject.file("gradle/wrapper/gradle-wrapper.properties"),
+        ).withPropertyName("verificationFiles")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("robolectric.dependency.dir", robolectricRuntimeDir.get().asFile.absolutePath)
+}
+
 dependencies {
+    robolectricRuntime(libs.robolectric.android.all)
+
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.lifecycle.runtime.compose)
