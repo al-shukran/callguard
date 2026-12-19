@@ -64,8 +64,23 @@ class DialActivity : ComponentActivity() {
                 )
             }
         }
-        val placesNow = savedInstanceState == null && placesCallAtOnce(intent) && number.isNotBlank()
-        if (placesNow) requestCall(number)
+        if (savedInstanceState == null) callIfAsked(intent)
+    }
+
+    /** A launch while this screen is open, such as a CALL with FLAG_ACTIVITY_SINGLE_TOP, gets the same handling. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        numberFrom(intent).takeIf { it.isNotEmpty() }?.let {
+            number = it
+            message = null
+        }
+        callIfAsked(intent)
+    }
+
+    /** Places the call at once for a CALL through [CALL_ALIAS] that names a number. */
+    private fun callIfAsked(intent: Intent) {
+        if (placesCallAtOnce(intent) && number.isNotBlank()) requestCall(number)
     }
 
     override fun onResume() {

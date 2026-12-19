@@ -56,9 +56,9 @@ The bridge also cannot verify what it reads. A notification is text from another
 
 ## What the bridge learns
 
-A profile name is the `~ Name` prefix WhatsApp uses for a sender who is not saved. `BridgeParser.profileName` accepts it only at the start of a field and only when it has letters, so a message body containing a tilde is not read as a name. Names are capped at 40 characters.
+A profile name is the `~ Name` prefix WhatsApp uses for a sender who is not saved. It is read only from the notification title, which WhatsApp writes and which also holds the number. The message text, big text, sub text and conversation title carry what the sender wrote, so a message that starts with `~ Bank` is never read as a name. `BridgeParser.profileName` accepts the prefix only at the start of the title and only when it has letters. Names are capped at 40 characters.
 
-The learned name is stored in the cache with origin `app:<package>`, and only for apps the user enabled. `learnName` keeps an existing entry unless that entry is itself app-origin, so a name learned from a call or a text is never overwritten by a profile name.
+The learned name is stored in the cache with origin `app:<package>`, and only for apps the user enabled. `learnName` keeps an existing entry unless that entry is itself app-origin or an old `call` (CNAP) entry, so a name learned from a text is never overwritten by a profile name.
 
 `AppProfileSource` reads those entries at rank 5 of the identity chain, and only while `bridgeApps[<package>]` is true. Turning the app off under APP BRIDGE stops its names from being used and leaves the stored entries in place. See [Why CallGuard asks the network for a name first](caller-identity.md) for where that rank sits.
 

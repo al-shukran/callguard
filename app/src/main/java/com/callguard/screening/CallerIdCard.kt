@@ -64,7 +64,8 @@ class CallerIdNotifier(
             PendingIntent.getActivity(
                 context,
                 cardId(number),
-                Intent(context, MainActivity::class.java)
+                Intent()
+                    .setClassName(context, MainActivity.INCOMING_ALIAS)
                     .putExtra(EXTRA_INCOMING_NUMBER, number.e164)
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

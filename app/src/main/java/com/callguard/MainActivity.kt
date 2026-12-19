@@ -55,6 +55,12 @@ class MainActivity : ComponentActivity() {
         private const val EXTRA_THREAD = "com.callguard.extra.THREAD"
         private val SMS_SCHEMES = setOf("sms", "smsto", "mms", "mmsto")
 
+        /**
+         * The manifest alias the caller ID card opens. It is not exported, so only CallGuard can start it, and
+         * [requestFrom] reads [EXTRA_INCOMING_NUMBER] only from a launch through it.
+         */
+        const val INCOMING_ALIAS = "com.callguard.IncomingAlias"
+
         /** Opens the conversation with [e164]. */
         fun threadIntent(
             context: Context,
@@ -67,14 +73,18 @@ class MainActivity : ComponentActivity() {
         /** The screen a launch asks for, or null for a plain launch from the launcher. */
         fun requestFrom(intent: Intent?): OpenRequest? {
             intent ?: return null
-            intent.getStringExtra(EXTRA_INCOMING_NUMBER)?.takeIf { it.isNotBlank() }?.let {
-                return OpenRequest(incomingRoute(it))
-            }
+            incomingFrom(intent)?.let { return OpenRequest(incomingRoute(it)) }
             threadFrom(intent)?.let { return OpenRequest(threadRoute(it)) }
             val isDial = intent.action == Intent.ACTION_DIAL
             val isTelView = intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "tel"
             if (isDial || isTelView) return OpenRequest(keypadRoute(numberFrom(intent)))
             return null
+        }
+
+        /** The number of the incoming-call screen, read only from a launch through [INCOMING_ALIAS]. */
+        private fun incomingFrom(intent: Intent): String? {
+            if (intent.component?.className != INCOMING_ALIAS) return null
+            return intent.getStringExtra(EXTRA_INCOMING_NUMBER)?.takeIf { it.isNotBlank() }
         }
 
         /** The number a DIAL or tel: VIEW names, or null when it names none (a bare DIAL opens an empty keypad). */

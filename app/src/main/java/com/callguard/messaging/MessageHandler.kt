@@ -2,13 +2,18 @@ package com.callguard.messaging
 
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.callguard.CallGuardApp
 import com.callguard.MainActivity
 import com.callguard.bridge.OverlayCard
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
 import com.callguard.data.MessageLogEntry
+import com.callguard.spam.classify.SmsClassifier
 import com.callguard.spam.classify.SmsKind
+import com.callguard.spam.classify.SmsVerdict
+
+private const val TAG = "MessageHandler"
 
 /** Decides what happens to a received text, then records it. */
 object MessageHandler {
@@ -96,7 +101,7 @@ object MessageHandler {
         val number = addressToNumber(sender)
         val identity = graph.resolutionPolicy.resolve(number)
         val spam = graph.spamPolicy.assess(number, timestamp)
-        val verdict = graph.smsClassifier.classify(sender, body)
+        val verdict = classifyOrPersonal(graph.smsClassifier, sender, body)
         val outcome =
             graph.messageFilterPolicy.decide(
                 identity = identity,
@@ -107,6 +112,22 @@ object MessageHandler {
             )
         return Decision(number, identity.name, outcome, verdict.kind)
     }
+
+    /**
+     * The classifier's verdict, or PERSONAL with no spam score when the classifier overflows the stack on unusual text.
+     * The text must still reach the provider and the user, so a classifier failure never drops it.
+     */
+    private fun classifyOrPersonal(
+        classifier: SmsClassifier,
+        sender: String,
+        body: String,
+    ): SmsVerdict =
+        try {
+            classifier.classify(sender, body)
+        } catch (e: StackOverflowError) {
+            Log.w(TAG, "Could not classify a text", e)
+            SmsVerdict(spamScore = 0.0, kind = SmsKind.PERSONAL, signals = emptyList())
+        }
 
     private fun record(
         context: Context,

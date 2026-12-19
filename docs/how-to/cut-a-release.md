@@ -58,11 +58,11 @@ git push origin v0.1.0
 
 ## What the workflow does
 
-`.github/workflows/release.yml` runs on any pushed tag matching `v*`, with write access to the repository contents.
+`.github/workflows/release.yml` runs on a pushed tag matching `v*`, with write access to the repository contents, in the `release` environment. It stops first unless `master` already contains the tagged commit, so a tag on an unmerged branch builds nothing. Add required reviewers to the `release` environment under **Settings > Environments** so that each release waits for an approval before it can read the signing secrets.
 
 It stops before building if `CALLGUARD_KEYSTORE_BASE64` is empty, so a repository without signing secrets cannot publish an unsigned APK as a release. It then decodes the blob into a temporary keystore, runs `./gradlew assembleRelease` with the four values as environment variables, and uploads `app/build/outputs/apk/release/*.apk` to a published GitHub Release with generated release notes. The temporary keystore is deleted at the end whether the build passed or not.
 
-`app/build.gradle.kts` signs with the debug key when `CALLGUARD_KEYSTORE` is unset, which is what makes a laptop `assembleRelease` work. The workflow's early check is what keeps that debug-signed APK out of a release.
+`app/build.gradle.kts` leaves the release APK unsigned when `CALLGUARD_KEYSTORE` is unset, so a laptop `assembleRelease` still works and writes `app-release-unsigned.apk`. A release build is never signed with the debug key.
 
 ## If you lose the keystore
 
@@ -71,6 +71,7 @@ Every update to an installed app has to carry the same signing key, so losing th
 ## Troubleshooting
 
 - **The job fails at "Check signing secret"**: `CALLGUARD_KEYSTORE_BASE64` is missing or empty. Secrets do not travel with a fork, so add all four in the repository you are tagging.
+- **The job fails at "Check the tag is on master"**: the tag points at a commit that `master` does not contain. Merge the release PR first, then tag the merge commit on `master`.
 - **Pushing the tag starts nothing**: the tag has to begin with `v`. A tag named `0.1.0` triggers no workflow; `v0.1.0` does.
 - **Gradle reports a keystore error during signing**: the alias or a password does not match the keystore. Check `CALLGUARD_KEY_ALIAS` first, then both passwords.
 

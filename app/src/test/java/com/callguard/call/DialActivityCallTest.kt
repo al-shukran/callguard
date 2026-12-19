@@ -62,5 +62,24 @@ class DialActivityCallTest {
         assertEquals(1, outgoingCalls())
     }
 
+    @Test
+    fun callThroughTheAliasToAnOpenDialerPlacesTheCall() {
+        val controller = Robolectric.buildActivity(DialActivity::class.java, Intent(Intent.ACTION_CALL_BUTTON)).setup()
+        val alias = ComponentName(app.packageName, DialActivity.CALL_ALIAS)
+
+        controller.newIntent(Intent(Intent.ACTION_CALL, number).setComponent(alias))
+
+        assertEquals(1, outgoingCalls())
+    }
+
+    @Test
+    fun callByNameToAnOpenDialerOnlyFillsTheNumber() {
+        val controller = Robolectric.buildActivity(DialActivity::class.java, Intent(Intent.ACTION_CALL_BUTTON)).setup()
+
+        controller.newIntent(Intent(Intent.ACTION_CALL, number).setClass(app, DialActivity::class.java))
+
+        assertEquals(0, outgoingCalls())
+    }
+
     private fun outgoingCalls(): Int = shadowOf(app.getSystemService(TelecomManager::class.java)).allOutgoingCalls.size
 }

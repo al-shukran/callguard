@@ -32,6 +32,7 @@ jobs:
         run: |
           bash .github/scripts/pin-check-test.sh
           bash .github/scripts/pin-check.sh
+          bash .github/scripts/release-ref-check-test.sh
 
       - name: Filter paths
         id: filter
