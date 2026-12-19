@@ -8,6 +8,12 @@ set -euo pipefail
 archive="$1"
 root="$(cd "${2:-.}" && pwd)"
 
+# An empty or "/" archive would check the checkout against itself and always pass.
+if [ ! -d "$archive" ] || [ "$archive" -ef / ]; then
+  echo "::error::Not a CodeQL source archive directory: '$archive'"
+  exit 1
+fi
+
 sources="$(cd "$root" && find app/src/main -type f -name '*.kt' | sort)"
 if [ -z "$sources" ]; then
   echo "::error::No Kotlin sources found under $root/app/src/main"
