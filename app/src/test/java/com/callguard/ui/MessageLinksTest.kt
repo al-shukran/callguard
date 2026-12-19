@@ -77,6 +77,38 @@ class MessageLinksTest {
     }
 
     @Test
+    fun balancedParenthesesStayInTheLink() {
+        val text = "Read https://en.wikipedia.org/wiki/Foo_(bar) now"
+        assertEquals(listOf("https://en.wikipedia.org/wiki/Foo_(bar)"), visible(text))
+        assertEquals(listOf("https://en.wikipedia.org/wiki/Foo_(bar)"), findLinks(text).map { it.url })
+    }
+
+    @Test
+    fun balancedParenthesesStayWhenPunctuationFollows() {
+        val text = "See https://en.wikipedia.org/wiki/Foo_(bar)."
+        assertEquals(listOf("https://en.wikipedia.org/wiki/Foo_(bar)"), visible(text))
+    }
+
+    @Test
+    fun wrappingParenthesisIsNotPartOfTheLink() {
+        val text = "(https://en.wikipedia.org/wiki/Foo_(bar))"
+        assertEquals(listOf("https://en.wikipedia.org/wiki/Foo_(bar)"), visible(text))
+        assertEquals(listOf("https://example.com/a"), visible("(see https://example.com/a)"))
+    }
+
+    @Test
+    fun wrappingSquareBracketIsNotPartOfTheLink() {
+        assertEquals(listOf("https://example.com/a"), visible("[https://example.com/a]"))
+        assertEquals(listOf("https://example.com/a"), visible("[see https://example.com/a]."))
+    }
+
+    @Test
+    fun wrappingAngleBracketIsNotPartOfTheLink() {
+        assertEquals(listOf("https://example.com/a"), visible("<https://example.com/a>"))
+        assertEquals(listOf("www.example.com"), visible("<www.example.com>"))
+    }
+
+    @Test
     fun firstLinkIsTheOneInTheRow() {
         assertEquals("https://one.example", firstLinkUrl("a https://one.example and www.two.example"))
         assertEquals(null, firstLinkUrl("no links here"))
