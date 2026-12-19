@@ -28,15 +28,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # A tag can move to other code; a full commit SHA cannot. Local actions (./) are exempt.
       - name: Check that actions are pinned
         run: |
-          unpinned="$(grep -rnE '^[[:space:]]*(- )?uses:' .github | grep -vE 'uses: \./|@[0-9a-f]{40}( |$)' || true)"
-          if [ -n "$unpinned" ]; then
-            echo "::error::Pin each action to a full commit SHA:"
-            echo "$unpinned"
-            exit 1
-          fi
+          bash .github/scripts/pin-check-test.sh
+          bash .github/scripts/pin-check.sh
 
       - name: Filter paths
         id: filter
