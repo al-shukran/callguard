@@ -1,7 +1,10 @@
 name: CodeQL
 
-# Code scanning for the workflows (actions) and the app (java-kotlin). It runs on every push to master, once a week, on
-# demand, and on a pull request only when that pull request changes this file, so it adds no job to other pull requests.
+# Code scanning for the workflows (actions). It runs on every push to master, once a week, on demand, and on a pull
+# request only when that pull request changes this file, so it adds no job to other pull requests.
+#
+# java-kotlin is not scanned yet: with the Kotlin that AGP 9 compiles, the CodeQL extractor records no Kotlin source,
+# so the scan would pass while it checks nothing. #53 tracks it.
 on:
   push:
     branches: [master]
@@ -44,38 +47,3 @@ jobs:
         with:
           category: /language:actions
 
-  java-kotlin:
-    name: Analyze java-kotlin
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      security-events: write
-    steps:
-      - name: Checkout
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-        with:
-          persist-credentials: false
-
-      - name: Set up build
-        uses: ./.github/actions/setup
-
-      - name: Initialize CodeQL
-        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          languages: java-kotlin
-          build-mode: manual
-
-      # CodeQL extracts the sources while kotlinc and javac run, so the build cache must not serve the compile tasks, and
-      # kotlinc runs in the traced Gradle process through its classic entry point, not in a Kotlin daemon or through the
-      # Build Tools API, which the extractor does not see.
-      - name: Compile the app
-        run: >-
-          ./gradlew --no-daemon --no-build-cache
-          -Pkotlin.compiler.execution.strategy=in-process -Pkotlin.compiler.runViaBuildToolsApi=false
-          :app:compileDebugKotlin :app:compileDebugJavaWithJavac
-
-      - name: Analyze
-        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
-        with:
-          category: /language:java-kotlin
