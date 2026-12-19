@@ -8,6 +8,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 internal const val APP_ORIGIN_PREFIX = "app:"
 
+/** Cache origin of a carrier (CNAP) name that versions up to 0.2.0 stored after a call. */
+internal const val CNAP_ORIGIN = "call"
+
 /** Name delivered by the network with the call. */
 class CnapSource : LookupSource {
     override val kind = SourceKind.CNAP
@@ -52,7 +55,10 @@ class AppProfileSource(
     }
 }
 
-/** Names learned from calls and messages. App-origin entries are read only by [AppProfileSource]. */
+/**
+ * Names learned from messages. App-origin entries are read only by [AppProfileSource]. A [CNAP_ORIGIN] entry is never
+ * read: the caller's carrier sets that name, so it names nobody once the call is over.
+ */
 class CacheSource(
     private val cache: CacheRepository,
 ) : LookupSource {
@@ -63,7 +69,7 @@ class CacheSource(
     override fun lookup(
         n: PhoneNumber,
         ctx: LookupContext,
-    ): String? = cache.get(n)?.takeUnless { it.origin.startsWith(APP_ORIGIN_PREFIX) }?.name
+    ): String? = cache.get(n)?.takeUnless { it.origin.startsWith(APP_ORIGIN_PREFIX) || it.origin == CNAP_ORIGIN }?.name
 }
 
 class BundledSource(

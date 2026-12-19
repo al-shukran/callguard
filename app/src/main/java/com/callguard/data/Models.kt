@@ -31,7 +31,7 @@ data class CacheEntry(
     val name: String,
     val origin: String,
     val lastSeen: Long,
-) // origin: call | sms | app:<pkg>
+) // origin: sms | app:<pkg>; "call" (a CNAP name) only in data from 0.2.0 and earlier, never read
 
 data class ReputationEntry(
     val number: String,
