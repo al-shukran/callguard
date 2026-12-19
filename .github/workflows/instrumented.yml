@@ -93,6 +93,9 @@ jobs:
 
       - name: Set up build
         uses: ./.github/actions/setup
+        with:
+          # This job runs PR code, so its Gradle caches are read but never written.
+          gradle-cache-read-only: 'true'
 
       # Only the Linux runners expose /dev/kvm; without it the emulator is unusably slow.
       - name: Enable KVM
