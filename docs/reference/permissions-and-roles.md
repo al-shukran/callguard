@@ -81,16 +81,18 @@ While the role is held, `CallerIdNotifier` posts no card for answered calls, bec
 
 ## Component guards
 
-Six components declare an `android:permission`, which is a requirement on the sender, not a request by CallGuard. The holder of each guard is listed here so a reader can tell which missing grant silently stops a broadcast or a binding.
+Eight components declare an `android:permission`, which is a requirement on the sender, not a request by CallGuard. The holder of each guard is listed here so a reader can tell which missing grant silently stops a broadcast or a binding.
 
 | Component | Guard | Who holds it |
 |---|---|---|
 | `SmsDeliverReceiver` | `android.permission.BROADCAST_SMS` | The telephony stack, once CallGuard holds `ROLE_SMS` |
+| `SmsReceiver` | `android.permission.BROADCAST_SMS` | The telephony stack |
 | `MmsReceiver` | `android.permission.BROADCAST_WAP_PUSH` | The telephony stack, once CallGuard holds `ROLE_SMS` |
 | `HeadlessSmsSendService` | `android.permission.SEND_RESPOND_VIA_MESSAGE` | The system, for respond-via-message from the dialer |
 | `AppBridgeListener` | `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE` | The system, once the user enables notification access |
 | `CallGuardScreeningService` | `android.permission.BIND_SCREENING_SERVICE` | Telecom, once CallGuard holds `ROLE_CALL_SCREENING` |
 | `CallGuardInCallService` | `android.permission.BIND_INCALL_SERVICE` | Telecom, once CallGuard holds `ROLE_DIALER` |
+| `CallAlias` | `android.permission.CALL_PHONE` | Any app that the user grants `CALL_PHONE` |
 
 `AppBridgeListener` also needs notification access, which is not a role and not a runtime permission. The Guard → NOTIFICATION ACCESS row opens `Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`, and the row reads granted when the package appears in `NotificationManagerCompat.getEnabledListenerPackages`. Without it the bridge service never receives a notification and every switch under APP BRIDGE has no effect.
 

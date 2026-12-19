@@ -94,7 +94,7 @@ If the foreground service start is refused, the in-progress call falls back to a
 
 The path depends on the SMS role. Under `ROLE_SMS`, `SmsDeliverReceiver` receives `SMS_DELIVER` and `MessageHandler.handle` stores the text in the SMS provider, writes the log entry, and posts an alert according to the outcome. The text is stored whether the outcome is notify, silenced, quiet inbox, or blocked, so nothing is lost.
 
-Without the role, `SmsReceiver` receives `SMS_RECEIVED` and calls `logOnly`. The system SMS app stores and alerts, and CallGuard writes a log row.
+Without the role, `SmsReceiver` receives `SMS_RECEIVED` and calls `logOnly`. It requires `BROADCAST_SMS` of the sender, so only the system can deliver to it. The system SMS app stores and alerts, and CallGuard writes a log row.
 
 MMS download is not implemented. `MmsReceiver` exists so the SMS role has a complete receiver set, and it ignores the push.
 
@@ -106,7 +106,7 @@ MMS download is not implemented. `MmsReceiver` exists so the SMS role has a comp
 
 `MainActivity` is the only launcher activity and is `singleTask`, so a launch while the app is open arrives in `onNewIntent`. It converts the intent into an `OpenRequest` and hands it to `AppNav`, which opens it once. `DIAL` with or without a `tel:` number, and `tel:` `VIEW`, open the keypad, prefilled when a number is present. A message notification's extra, and `sms:`, `smsto:`, `mms:` and `mmsto:` links, open a conversation. A caller ID card opens the incoming-call screen.
 
-`DialActivity` is separate and exported, because the dialer role needs an activity that answers `CALL` with a `tel:` URI and `CALL_BUTTON`. `InCallActivity` is `singleInstance`, excluded from recents, and shows over the lock screen with the screen turned on.
+`DialActivity` is separate and exported, because the dialer role needs an activity that answers `CALL` with a `tel:` URI and `CALL_BUTTON`. `CALL` reaches it only through the `CallAlias` activity alias, which requires `CALL_PHONE` of the sender; a `CALL` sent to `DialActivity` by name only fills in the number. `InCallActivity` is `singleInstance`, excluded from recents, and shows over the lock screen with the screen turned on.
 
 The window uses `adjustNothing`. On this edge-to-edge build the window is not resized for the keyboard (`adjustResize` had no effect when measured on the emulator, and the default pan moved the header off-screen), so each text screen applies the IME inset itself: `ComposeBar` in `ThreadScreen`, which also scrolls to the newest text, and `ComposeScreen` as a whole.
 
