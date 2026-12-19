@@ -81,7 +81,8 @@
         </receiver>
         <receiver
             android:name=".messaging.SmsReceiver"
-            android:exported="true">
+            android:exported="true"
+            android:permission="android.permission.BROADCAST_SMS">
             <intent-filter>
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
@@ -166,15 +167,23 @@
             android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
-                <action android:name="android.intent.action.CALL" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:scheme="tel" />
-            </intent-filter>
-            <intent-filter>
                 <action android:name="android.intent.action.CALL_BUTTON" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+        <!-- CALL places a call at once, so only a sender that holds CALL_PHONE can start this entry. DialActivity
+             places a call at once only when it starts through this alias. -->
+        <activity-alias
+            android:name=".call.CallAlias"
+            android:exported="true"
+            android:permission="android.permission.CALL_PHONE"
+            android:targetActivity=".call.DialActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.CALL" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="tel" />
+            </intent-filter>
+        </activity-alias>
         <receiver
             android:name=".call.CallActionReceiver"
             android:exported="false" />

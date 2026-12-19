@@ -16,7 +16,7 @@ Tap the **DEFAULT PHONE APP** row and accept the Android prompt that names CallG
 
 ![Incoming call on the CallGuard in-call screen, showing the caller ID and the network caller name](../images/incoming-call.png)
 
-The dialer role also routes launches: `DIAL` and `tel:` links open the CallGuard keypad with the number filled in, and `DialActivity` answers `CALL tel:` and the hardware call button.
+The dialer role also routes launches: `DIAL` and `tel:` links open the CallGuard keypad with the number filled in, and `DialActivity` answers `CALL tel:` and the hardware call button. Only an app that holds `CALL_PHONE` can send it `CALL tel:`.
 
 One visible change costs you the caller card. While the role is held, no caller ID card and no overlay are posted for incoming calls, because the in-call screen already shows the caller. Blocked-call notices and the call log are unaffected.
 

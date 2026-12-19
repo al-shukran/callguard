@@ -17,8 +17,9 @@ import com.callguard.ui.theme.CallGuardTheme
 
 /**
  * The dialer that the dialer role requires: it answers DIAL, VIEW tel:, CALL tel: and CALL_BUTTON. A CALL that names a
- * number places the call at once. The other intents open the dialer with the number filled in, and "Add call" during a
- * call opens it empty. Placing a call needs CALL_PHONE, which this activity asks for when it is missing.
+ * number and arrives through [CALL_ALIAS] places the call at once; that manifest entry requires CALL_PHONE of the
+ * sender. The other intents open the dialer with the number filled in, and "Add call" during a call opens it empty.
+ * Placing a call needs CALL_PHONE, which this activity asks for when it is missing.
  */
 class DialActivity : ComponentActivity() {
     private var number by mutableStateOf("")
@@ -63,7 +64,7 @@ class DialActivity : ComponentActivity() {
                 )
             }
         }
-        val placesNow = savedInstanceState == null && intent.action == Intent.ACTION_CALL && number.isNotBlank()
+        val placesNow = savedInstanceState == null && placesCallAtOnce(intent) && number.isNotBlank()
         if (placesNow) requestCall(number)
     }
 
@@ -103,6 +104,18 @@ class DialActivity : ComponentActivity() {
     }
 
     companion object {
+        /** The manifest alias that carries the CALL filter. Only a sender that holds CALL_PHONE can start it. */
+        const val CALL_ALIAS = "com.callguard.call.CallAlias"
+
+        /**
+         * True for a CALL that arrived through [CALL_ALIAS]. A CALL sent to this activity by its own name skips the
+         * alias's permission check, so it only fills in the number.
+         */
+        fun placesCallAtOnce(intent: Intent?): Boolean {
+            if (intent?.action != Intent.ACTION_CALL) return false
+            return intent.component?.className == CALL_ALIAS
+        }
+
         /** The number an intent names: the decoded scheme-specific part of a tel: URI. Empty for any other intent. */
         fun numberFrom(intent: Intent?): String {
             val data: Uri = intent?.data ?: return ""
