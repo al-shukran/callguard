@@ -49,6 +49,7 @@ That restriction is the reason the feature is safe to offer with a listener at a
 - A call from a number the user has saved. WhatsApp shows the saved name and no number, `numberOf` finds nothing, and the listener returns before logging or showing anything. The bridge only identifies callers the phone does not already know.
 - A call that produces no notification, or a device where the user has turned off WhatsApp notifications. There is nothing to read.
 - Any app other than WhatsApp and WhatsApp Business. The package check is exact, and the parser is written against WhatsApp's wording.
+- An app that only has WhatsApp's package name. Where WhatsApp is not installed, any app can be installed under its package name. `isGenuineBridgeApp` reads the installed package's signing certificates and accepts only WhatsApp's own (`BRIDGE_SIGNING_CERTS`), so the listener ignores every notification from such an app. The manifest lists both packages under `<queries>`, so the check can see them.
 - Anything after notification access is revoked. The service stops receiving posts and the NOTIFICATION ACCESS row on the Guard tab flips to not granted, with no other warning.
 - Calls the parser does not recognize. A WhatsApp wording change that removes the call line and the call actions would make a call look like a message.
 
@@ -60,7 +61,7 @@ A profile name is the `~ Name` prefix WhatsApp uses for a sender who is not save
 
 The learned name is stored in the cache with origin `app:<package>`, and only for apps the user enabled. A database upgrade from version 1 deletes app-origin entries, because version 1 could learn them from the message text. `learnName` keeps an existing entry unless that entry is itself app-origin or an old `call` (CNAP) entry, so a name learned from a text is never overwritten by a profile name.
 
-`AppProfileSource` reads those entries at rank 5 of the identity chain, and only while `bridgeApps[<package>]` is true. Turning the app off under APP BRIDGE stops its names from being used and leaves the stored entries in place. See [Why CallGuard asks the network for a name first](caller-identity.md) for where that rank sits.
+`AppProfileSource` reads those entries at rank 5 of the identity chain, and only while `bridgeApps[<package>]` is true and the installed package passes `isGenuineBridgeApp`. A name stored while another app held the package name is therefore not shown. Turning the app off under APP BRIDGE stops its names from being used and leaves the stored entries in place. See [Why CallGuard asks the network for a name first](caller-identity.md) for where that rank sits.
 
 ## Why the card is an overlay
 

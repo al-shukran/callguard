@@ -16,44 +16,62 @@ class CallAnswerTest {
     private val open = Settings(contactsOnly = false)
     private val blockListed = Settings(contactsOnly = false, blockList = setOf(number))
 
+    /** The answer for a call that is not an emergency call. */
+    private fun nonEmergency(
+        direction: Direction,
+        e164: String?,
+        settings: Settings,
+        screened: ScreeningDecision?,
+    ) = answerFor(direction, e164, settings, screened, emergency = false)
+
     @Test
     fun deadlineFallbackAllowsANumberThatIsNotBlocked() {
-        assertEquals(ScreeningDecision.ALLOW, answerFor(Direction.INCOMING, number, open, screened = null))
+        assertEquals(ScreeningDecision.ALLOW, nonEmergency(Direction.INCOMING, number, open, screened = null))
     }
 
     @Test
     fun deadlineFallbackBlocksABlockListedNumber() {
-        assertEquals(ScreeningDecision.BLOCK, answerFor(Direction.INCOMING, number, blockListed, screened = null))
+        assertEquals(ScreeningDecision.BLOCK, nonEmergency(Direction.INCOMING, number, blockListed, screened = null))
     }
 
     @Test
     fun deadlineFallbackUsesOnlyTheBlockListSoContactsOnlyAndSpamDoNotApply() {
         val settings = Settings(contactsOnly = true, blockSpam = true)
-        assertEquals(ScreeningDecision.ALLOW, answerFor(Direction.INCOMING, number, settings, screened = null))
+        assertEquals(ScreeningDecision.ALLOW, nonEmergency(Direction.INCOMING, number, settings, screened = null))
     }
 
     @Test
     fun deadlineFallbackAllowsWhenThereIsNoUsableNumber() {
-        assertEquals(ScreeningDecision.ALLOW, answerFor(Direction.INCOMING, null, blockListed, screened = null))
+        assertEquals(ScreeningDecision.ALLOW, nonEmergency(Direction.INCOMING, null, blockListed, screened = null))
     }
 
     @Test
     fun outgoingCallIsAlwaysAllowedEvenWhenBlockListedOrScreenedAsBlock() {
-        assertEquals(ScreeningDecision.ALLOW, answerFor(Direction.OUTGOING, number, blockListed, screened = ScreeningDecision.BLOCK))
-        assertEquals(ScreeningDecision.ALLOW, answerFor(Direction.OUTGOING, number, blockListed, screened = null))
+        val screenedBlock = nonEmergency(Direction.OUTGOING, number, blockListed, screened = ScreeningDecision.BLOCK)
+        assertEquals(ScreeningDecision.ALLOW, screenedBlock)
+        assertEquals(ScreeningDecision.ALLOW, nonEmergency(Direction.OUTGOING, number, blockListed, screened = null))
+    }
+
+    @Test
+    fun emergencyCallIsAllowedWhateverTheScreeningAndTheBlockListSay() {
+        for (screened in listOf(ScreeningDecision.BLOCK, ScreeningDecision.SILENCE, null)) {
+            val sent = answerFor(Direction.INCOMING, number, blockListed, screened, emergency = true)
+            assertEquals(ScreeningDecision.ALLOW, sent)
+        }
     }
 
     @Test
     fun fullScreeningResultIsUsedWhenItArrivesInTime() {
-        assertEquals(ScreeningDecision.SILENCE, answerFor(Direction.INCOMING, number, open, screened = ScreeningDecision.SILENCE))
+        val sent = nonEmergency(Direction.INCOMING, number, open, screened = ScreeningDecision.SILENCE)
+        assertEquals(ScreeningDecision.SILENCE, sent)
     }
 
     @Test
     fun screeningResultWinsWhenItFinishesBeforeTheDeadline() {
         val sent = mutableListOf<ScreeningDecision>()
         val answer = CallAnswer { sent += it }
-        answer.offer(answerFor(Direction.INCOMING, number, open, screened = ScreeningDecision.SILENCE))
-        answer.offer(answerFor(Direction.INCOMING, number, open, screened = null))
+        answer.offer(nonEmergency(Direction.INCOMING, number, open, screened = ScreeningDecision.SILENCE))
+        answer.offer(nonEmergency(Direction.INCOMING, number, open, screened = null))
         assertEquals(listOf(ScreeningDecision.SILENCE), sent)
     }
 
@@ -67,7 +85,7 @@ class CallAnswerTest {
         try {
             timer.schedule(
                 Runnable {
-                    answer.offer(answerFor(Direction.INCOMING, number, open, screened = null))
+                    answer.offer(nonEmergency(Direction.INCOMING, number, open, screened = null))
                     fallbackSent.countDown()
                 },
                 10,

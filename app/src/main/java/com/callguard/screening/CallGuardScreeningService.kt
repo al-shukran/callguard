@@ -7,7 +7,6 @@ import com.callguard.AppGraph
 import com.callguard.CallGuardApp
 import com.callguard.call.Dialer
 import com.callguard.core.PhoneNumber
-import com.callguard.core.PhoneNumbers
 import com.callguard.data.CallLogEntry
 import com.callguard.data.Direction
 import com.callguard.identity.LookupContext
@@ -24,7 +23,9 @@ import java.util.concurrent.TimeUnit
  *
  * Each call gets exactly one answer. The full screening runs on [worker]. If it has not finished within
  * [SCREENING_DEADLINE_MILLIS], the timer answers with the lists-only fallback and the late result is dropped.
- * Outgoing calls are allowed at once and are only logged.
+ * An emergency call ([EmergencyCalls.mustRing]) is allowed by both answers. A call whose number does not normalize,
+ * or that has no number, is screened under its [screeningNumber]. Outgoing calls are allowed at once and are only
+ * logged; an outgoing emergency call opens the emergency callback window.
  */
 class CallGuardScreeningService : CallScreeningService() {
     override fun onScreenCall(callDetails: Call.Details) {
@@ -35,7 +36,6 @@ class CallGuardScreeningService : CallScreeningService() {
             val raw = callDetails.handle?.schemeSpecificPart
             val call =
                 CallInfo(
-                    raw = raw,
                     cnap =
                         trustedCnapName(
                             name = callDetails.callerDisplayName,
@@ -46,21 +46,34 @@ class CallGuardScreeningService : CallScreeningService() {
                     direction = if (callDetails.callDirection == Call.Details.DIRECTION_OUTGOING) Direction.OUTGOING else Direction.INCOMING,
                     arrivedAt = System.currentTimeMillis(),
                 )
-            val number = raw?.let { PhoneNumbers.normalize(it) }
-            val listsOnly = answerFor(call.direction, number?.e164, settings, screened = null)
+            val number = screeningNumber(raw)
+            val inCallbackMode = callDetails.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE)
+            // Checked once, by the worker or the deadline, whichever needs it first.
+            val emergency = lazy { EmergencyCalls.mustRing(this, raw, inCallbackMode, call.arrivedAt) }
+
+            /** The answer for [screened], or the lists-only fallback when it is null. */
+            fun answerWith(screened: ScreeningDecision?): ScreeningDecision {
+                val mustRing = call.direction == Direction.INCOMING && emergency.value
+                return answerFor(call.direction, number.e164, settings, screened, mustRing)
+            }
 
             // Outgoing calls are answered at once. Incoming calls wait for the full screening, bounded by the deadline.
             val deadline =
                 if (call.direction == Direction.INCOMING) {
-                    timer.schedule(Runnable { answer.offer(listsOnly) }, SCREENING_DEADLINE_MILLIS, TimeUnit.MILLISECONDS)
+                    val fallback = Runnable { answer.offer(answerWith(null)) }
+                    timer.schedule(fallback, SCREENING_DEADLINE_MILLIS, TimeUnit.MILLISECONDS)
                 } else {
-                    answer.offer(listsOnly)
+                    answer.offer(ScreeningDecision.ALLOW)
                     null
                 }
+            val networkEmergency = callDetails.hasProperty(Call.Details.PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL)
             worker.execute {
                 runCatching {
-                    val screened = number?.let { runCatching { screen(graph, it, call.cnap) }.getOrNull() }
-                    val sent = answer.offer(answerFor(call.direction, number?.e164, settings, screened?.decision))
+                    if (call.direction == Direction.OUTGOING) {
+                        runCatching { EmergencyCalls.noteOutgoing(this, raw, networkEmergency, call.arrivedAt) }
+                    }
+                    val screened = runCatching { screenCall(graph, number, call.cnap, call.arrivedAt) }.getOrNull()
+                    val sent = answer.offer(answerWith(screened?.decision))
                     deadline?.cancel(false)
                     afterAnswer(graph, call, number, screened, sent)
                 }
@@ -68,25 +81,6 @@ class CallGuardScreeningService : CallScreeningService() {
         } catch (t: Throwable) {
             answer.offer(ScreeningDecision.ALLOW)
         }
-    }
-
-    /** The full screening: identity, spam assessment and the decision the rules give. */
-    private fun screen(
-        graph: AppGraph,
-        number: PhoneNumber,
-        cnap: String?,
-    ): Screened {
-        val identity = graph.resolutionPolicy.resolve(number, LookupContext(cnap))
-        val spam = graph.spamPolicy.assess(number)
-        val inContacts = graph.isInContacts(number)
-        val settings = graph.effectiveSettings()
-        val now = System.currentTimeMillis()
-        val ringsAnyway =
-            repeatCallRings(settings.repeatCallersRing, now, graph.repos.calls.lastIncomingAt(number)) ||
-                deliveryWindowRings(settings.deliveryWindowRing, now, graph.settingsStore.lastDeliveryTextAt)
-        val effective = applyRingExceptions(settings, ringsAnyway, inContacts, spam.isSpam)
-        val decision = graph.screeningPolicy.decide(identity, spam, effective, inContacts)
-        return Screened(identity, spam, decision)
     }
 
     /** Sends one answer to the platform. A failure here leaves the platform's own default in place. */
@@ -116,7 +110,7 @@ class CallGuardScreeningService : CallScreeningService() {
     private fun afterAnswer(
         graph: AppGraph,
         call: CallInfo,
-        number: PhoneNumber?,
+        number: PhoneNumber,
         screened: Screened?,
         sent: ScreeningDecision,
     ) {
@@ -126,7 +120,7 @@ class CallGuardScreeningService : CallScreeningService() {
         runCatching {
             graph.repos.calls.add(
                 CallLogEntry(
-                    number = number?.e164 ?: call.raw?.takeIf { it.isNotBlank() } ?: PRIVATE_NUMBER,
+                    number = number.e164,
                     name = name,
                     source = source,
                     direction = call.direction,
@@ -135,7 +129,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 ),
             )
         }
-        if (call.direction == Direction.INCOMING && number != null) {
+        if (call.direction == Direction.INCOMING) {
             runCatching {
                 val notifier = CallerIdNotifier(this)
                 when {
@@ -143,8 +137,9 @@ class CallGuardScreeningService : CallScreeningService() {
                         notifier.showBlocked(number, name)
                     }
 
-                    // As the default dialer the in-call screen already shows who is calling, so no card.
-                    Dialer.isDefaultDialer(this) -> {
+                    // No card: as the default dialer the in-call screen already shows who is calling, and a hidden
+                    // caller has no number to show.
+                    Dialer.isDefaultDialer(this) || number.e164 == ScreeningVerdicts.PRIVATE_KEY -> {
                         Unit
                     }
 
@@ -157,9 +152,6 @@ class CallGuardScreeningService : CallScreeningService() {
     }
 
     private companion object {
-        /** Number recorded for a call with no usable number, such as a private or hidden caller. */
-        const val PRIVATE_NUMBER = "PRIVATE"
-
         /** Full screening runs here, so a slow lookup never blocks the main thread. Two threads let two calls resolve at once. */
         val worker = Executors.newFixedThreadPool(2, daemonThreads("callguard-screening"))
 
@@ -172,14 +164,42 @@ private fun daemonThreads(name: String) = ThreadFactory { task -> Thread(task, n
 
 /** What the service reads from one platform call, copied out of Call.Details so the work can leave the callback. */
 private class CallInfo(
-    val raw: String?,
     val cnap: String?,
     val direction: Direction,
     val arrivedAt: Long,
 )
 
+/**
+ * The number a call is screened and logged under: E.164 when it normalizes, the trimmed text when it does not, and
+ * [ScreeningVerdicts.PRIVATE_KEY] for a hidden caller. Such a call is screened like any number that is not a contact.
+ */
+internal fun screeningNumber(raw: String?): PhoneNumber = PhoneNumber(ScreeningVerdicts.keyFor(raw))
+
+/**
+ * The full screening of an incoming call: identity, spam assessment and the decision the rules give. A hidden caller
+ * never counts as a repeat caller, since two hidden calls need not come from the same number.
+ */
+internal fun screenCall(
+    graph: AppGraph,
+    number: PhoneNumber,
+    cnap: String?,
+    now: Long,
+): Screened {
+    val identity = graph.resolutionPolicy.resolve(number, LookupContext(cnap))
+    val spam = graph.spamPolicy.assess(number, now)
+    val inContacts = graph.isInContacts(number)
+    val settings = graph.effectiveSettings()
+    val repeatable = settings.repeatCallersRing && number.e164 != ScreeningVerdicts.PRIVATE_KEY
+    val ringsAnyway =
+        repeatCallRings(repeatable, now, graph.repos.calls.lastIncomingAt(number)) ||
+            deliveryWindowRings(settings.deliveryWindowRing, now, graph.settingsStore.lastDeliveryTextAt)
+    val effective = applyRingExceptions(settings, ringsAnyway, inContacts, spam.isSpam)
+    val decision = graph.screeningPolicy.decide(identity, spam, effective, inContacts)
+    return Screened(identity, spam, decision)
+}
+
 /** A completed full screening of one number. */
-private class Screened(
+internal class Screened(
     val identity: ResolutionResult,
     val spam: SpamAssessment,
     val decision: ScreeningDecision,

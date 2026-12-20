@@ -41,11 +41,25 @@ class MessageFilterPolicyTest {
         verdict: SmsVerdict = promo,
         settings: Settings = open,
         inContacts: Boolean = false,
-    ): MessageOutcome = policy.decide(identity, assessment(spam), verdict, settings, inContacts)
+        emergency: Boolean = false,
+    ): MessageOutcome = policy.decide(identity, assessment(spam), verdict, settings, inContacts, emergency)
 
     @Test
     fun defaultsNotify() {
         assertEquals(MessageOutcome.NOTIFY, decide())
+    }
+
+    @Test
+    fun textFromAnEmergencyNumberNotifiesWhateverTheSettings() {
+        val strict =
+            open.copy(
+                contactsOnly = true,
+                ignoreMode = true,
+                silenceMode = true,
+                blockList = setOf(e164),
+                senderRing = mapOf(senderKey(e164) to SenderRing.MUTE),
+            )
+        assertEquals(MessageOutcome.NOTIFY, decide(settings = strict, spam = true, emergency = true))
     }
 
     @Test
