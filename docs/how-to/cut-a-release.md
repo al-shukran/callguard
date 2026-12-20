@@ -6,7 +6,7 @@ The release job builds and publishes; it does not run the tests. Merge to `maste
 
 ## 1. Bump the version
 
-Edit `app/build.gradle.kts` and raise `versionCode`, then set `versionName` to the version you are tagging. Both live in `defaultConfig`.
+Edit `app/build.gradle.kts` and raise `versionCode`, then set `versionName` to the version you are tagging, without the `v`. Both live in `defaultConfig`. The release job stops when the tag is not `v` followed by `versionName`.
 
 ## 2. Create the release keystore, once
 
@@ -60,7 +60,9 @@ git push origin v0.1.0
 
 `.github/workflows/release.yml` runs on a pushed tag matching `v*`, with write access to the repository contents, in the `release` environment. It stops first unless `master` already contains the tagged commit. This catches a tag placed on the wrong commit. It is not a security boundary, because GitHub runs the workflow file of the tagged commit. The protected `release` environment is the boundary: required reviewers approve each release before the job can read the environment secrets.
 
-It stops before building if `CALLGUARD_KEYSTORE_BASE64` is empty, so a repository without signing secrets cannot publish an unsigned APK as a release. It then decodes the blob into a temporary keystore, runs `./gradlew assembleRelease` with the four values as environment variables, and uploads `app/build/outputs/apk/release/*.apk` to a published GitHub Release with generated release notes. The temporary keystore is deleted at the end whether the build passed or not.
+It stops before building if any of the four signing secrets is empty, so a repository without signing secrets cannot publish an unsigned APK as a release. It then decodes the blob into a temporary keystore, runs `./gradlew assembleRelease` with the four values as environment variables, and deletes the temporary keystore whether the build passed or not.
+
+Before it publishes, `.github/scripts/release-cert-check.sh` runs `apksigner verify --print-certs` on the new APK and on the APK of the latest published release. The job stops unless both verify and carry the same signer certificates, because a phone refuses an update signed with another key. It then writes `SHA256SUMS` and uploads `app-release.apk` and `SHA256SUMS` to a published GitHub Release with generated release notes.
 
 `app/build.gradle.kts` leaves the release APK unsigned when `CALLGUARD_KEYSTORE` is unset, so a laptop `assembleRelease` still works and writes `app-release-unsigned.apk`. A release build is never signed with the debug key.
 
@@ -70,8 +72,10 @@ Every update to an installed app has to carry the same signing key, so losing th
 
 ## Troubleshooting
 
-- **The job fails at "Check signing secret"**: `CALLGUARD_KEYSTORE_BASE64` is missing or empty. Secrets do not travel with a fork, so add all four to the `release` environment of the repository you are tagging.
+- **The job fails at "Check signing secrets"**: one of the four `CALLGUARD_*` secrets is missing or empty. Secrets do not travel with a fork, so add all four to the `release` environment of the repository you are tagging.
 - **The job fails at "Check the tag is on master"**: the tag points at a commit that `master` does not contain. Merge the release PR first, then tag the merge commit on `master`.
+- **The job fails at "Check the tag matches versionName"**: the tag and `versionName` differ. Fix `versionName` in a PR, or delete the tag and tag the right version.
+- **The job fails at "Check the signing certificate against the previous release"**: the secrets hold another keystore than the one that signed the latest release. Store the original keystore in the `release` environment.
 - **Pushing the tag starts nothing**: the tag has to begin with `v`. A tag named `0.1.0` triggers no workflow; `v0.1.0` does.
 - **Gradle reports a keystore error during signing**: the alias or a password does not match the keystore. Check `CALLGUARD_KEY_ALIAS` first, then both passwords.
 

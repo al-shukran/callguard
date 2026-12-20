@@ -6,11 +6,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
+### Added
+
+- An OTP text shows an on-screen card with the sender, the code and a COPY OTP row. The card stays until Close is tapped. Without the overlay permission, an ongoing notification with a Close action takes its place (#34, #35).
+- OTP codes with letters and dashes, such as G-482913, are found next to OTP keywords.
+- Links in message bubbles open on a tap. A link longer than 32 characters shows shortened, and a message with a link gets a link row (#34, #35).
+- REPEAT CALLERS RING and DELIVERY WINDOW, both off by default. A repeat call within 5 minutes, or a call within 2 hours after a delivery text, rings through contacts only and silence mode (#14).
+
+### Changed
+
+- Emergency calls always ring. A call from an emergency number, a call in emergency callback mode, and any call within 2 hours after an outgoing emergency call skip every setting and list. Texts from an emergency number notify (#63).
+- A call with a hidden or unreadable number is screened as PRIVATE, so contacts only, the block list and silence mode apply to it (#63).
+- App Bridge reads WhatsApp notifications only from an app signed with WhatsApp's certificate (#64).
+
+### Security
+
+- An app without CALL_PHONE can no longer place a call through the dial screen, and the SMS receiver accepts texts only from the system (BROADCAST_SMS).
+- The incoming-call number is read only from a launch by the caller ID card (#42).
+- Carrier (CNAP) names are no longer cached, and a profile name is learned from the notification title only (#45, #46).
+- App data is excluded from cloud backup and device-to-device transfer (#68).
+- A release build without the keystore is unsigned instead of signed with the debug key (#48).
+- Gradle checks the SHA-256 of every dependency and of the Gradle distribution (#44).
+- The release job runs in the protected `release` environment with actions pinned to commit SHAs, and checks the signing certificate against the previous release (#47).
+
 ### Fixed
 
 - EXPORT LISTS & SETTINGS asks where to save the file and keeps no copy in app storage (#65).
 - Shortened message links keep the whole domain; only the path is cut (#66).
 - A picture or group message posts a notice that CallGuard cannot show it (#67).
+- Long dotted text no longer overflows the link pattern, and a classifier failure no longer drops the text (#43).
+- A link that ends in a balanced ")" keeps it (#40).
+- Contact initials show a whole emoji or flag (#33).
+- A CALL with no number no longer dials the number on screen.
 
 ## [0.2.0] - 2026-11-06
 

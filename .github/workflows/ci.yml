@@ -33,6 +33,7 @@ jobs:
           bash .github/scripts/pin-check-test.sh
           bash .github/scripts/pin-check.sh
           bash .github/scripts/release-ref-check-test.sh
+          bash .github/scripts/release-cert-check-test.sh
 
       - name: Test the CodeQL Kotlin check
         run: bash .github/scripts/codeql-kotlin-check-test.sh
