@@ -192,6 +192,13 @@ jobs:
       - name: Assemble debug
         run: ./gradlew assembleDebug
 
+      # Runs release-cert-check.sh with the apksigner release.yml uses, on an APK this runner built and signed.
+      - name: Check the release signer check on the debug APK
+        run: |
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          APKSIGNER="$build_tools/apksigner" bash .github/scripts/release-cert-check.sh \
+            app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/debug/app-debug.apk
+
       # always() so the APK upload runs even when the build fails.
       - name: Upload debug APK
         if: always()
