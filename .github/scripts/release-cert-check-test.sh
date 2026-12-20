@@ -24,6 +24,13 @@ cert bbbb >"$work/key-b.apk"
 echo "UNSIGNED" >"$work/unsigned.apk"
 echo "Verifies" >"$work/no-signer.apk"
 { cert aaaa; printf 'Signer #2 certificate SHA-256 digest: cccc\n'; } >"$work/two-signers.apk"
+# build-tools 37 format: one line per signature scheme.
+cert37() { printf 'V%s Signer: certificate DN: CN=test\nV%s Signer: certificate SHA-256 digest: %s\n' "$1" "$1" "$2"; }
+cert37 2 aaaa >"$work/v37-key-a.apk"
+{ cert37 2 aaaa; cert37 3 aaaa; } >"$work/v37-key-a-two-schemes.apk"
+cert37 2 bbbb >"$work/v37-key-b.apk"
+{ cert37 2 aaaa; cert37 3 cccc; } >"$work/v37-two-keys.apk"
+printf 'Source Stamp Signer certificate SHA-256 digest: aaaa\n' >"$work/stamp-only.apk"
 
 # expect <exit code> <name> <args...>
 expect() {
@@ -43,6 +50,12 @@ expect 1 previous-unsigned "$work/key-a.apk" "$work/unsigned.apk"
 expect 1 no-signer "$work/no-signer.apk" "$work/no-signer.apk"
 expect 1 extra-signer "$work/two-signers.apk" "$work/key-a.apk"
 expect 1 missing-file "$work/missing.apk" "$work/key-a.apk"
+expect 0 v37-same-key "$work/v37-key-a.apk" "$work/v37-key-a.apk"
+expect 0 v37-same-key-two-schemes "$work/v37-key-a-two-schemes.apk" "$work/v37-key-a.apk"
+expect 0 v37-same-key-as-v36 "$work/v37-key-a.apk" "$work/key-a.apk"
+expect 1 v37-other-key "$work/v37-key-b.apk" "$work/v37-key-a.apk"
+expect 1 v37-extra-key "$work/v37-two-keys.apk" "$work/v37-key-a.apk"
+expect 1 stamp-only "$work/stamp-only.apk" "$work/stamp-only.apk"
 expect 2 one-argument "$work/key-a.apk"
 expect 2 three-arguments "$work/key-a.apk" "$work/key-a.apk" "$work/key-a.apk"
 
