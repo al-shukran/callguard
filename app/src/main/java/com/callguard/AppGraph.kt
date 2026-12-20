@@ -1,6 +1,7 @@
 package com.callguard
 
 import android.content.Context
+import com.callguard.bridge.isGenuineBridgeApp
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
 import com.callguard.data.BundledDatabase
@@ -44,7 +45,9 @@ class AppGraph(
                 localContacts,
                 GoogleContactsSource(context, settingsStore.settings),
                 OperatorServiceSource(),
-                AppProfileSource(repos.cache, settingsStore.settings),
+                AppProfileSource(repos.cache, settingsStore.settings) { pkg ->
+                    isGenuineBridgeApp(context.packageManager, pkg)
+                },
                 CacheSource(repos.cache),
                 BundledSource(bundled),
                 OnlineLookupSource(settingsStore.settings),

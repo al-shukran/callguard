@@ -22,7 +22,10 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class AppBridgeLearningTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
-    private val listener = Robolectric.buildService(AppBridgeListener::class.java).create().get()
+    private val listener =
+        Robolectric.buildService(AppBridgeListener::class.java).create().get().apply {
+            signingCerts = mapOf("com.whatsapp" to setOf(installSigned(context, "com.whatsapp", TEST_CERT)))
+        }
     private val cache = CallGuardApp.graph(context).repos.cache
     private val caller = PhoneNumber("+919876501234")
     private val marker = PhoneNumber("+919876500001")

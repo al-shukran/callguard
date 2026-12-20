@@ -35,10 +35,14 @@ class OperatorServiceSource : LookupSource {
     ): String? = null
 }
 
-/** Names learned from a messaging app; only used while the bridge is enabled for that app. */
+/**
+ * Names learned from a messaging app; only used while the bridge is enabled for that app and [isGenuine] confirms the
+ * installed app is signed by its own key, so a name stored while another app held that package name is not shown.
+ */
 class AppProfileSource(
     private val cache: CacheRepository,
     private val settings: StateFlow<Settings>,
+    private val isGenuine: (String) -> Boolean,
 ) : LookupSource {
     override val kind = SourceKind.APP_PROFILE
 
@@ -50,8 +54,9 @@ class AppProfileSource(
     ): String? {
         val entry = cache.get(n) ?: return null
         if (!entry.origin.startsWith(APP_ORIGIN_PREFIX)) return null
-        val enabled = settings.value.bridgeApps[entry.origin.removePrefix(APP_ORIGIN_PREFIX)] == true
-        return if (enabled) entry.name else null
+        val pkg = entry.origin.removePrefix(APP_ORIGIN_PREFIX)
+        val enabled = settings.value.bridgeApps[pkg] == true
+        return if (enabled && isGenuine(pkg)) entry.name else null
     }
 }
 

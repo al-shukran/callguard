@@ -23,7 +23,8 @@ private const val DEDUPE_MILLIS = 30_000L
 private val APP_LABELS = mapOf("com.whatsapp" to "WhatsApp", "com.whatsapp.w4b" to "WhatsApp Business")
 
 /**
- * Reads call and message notifications from the apps the user enabled in the App Bridge.
+ * Reads call and message notifications from the apps the user enabled in the App Bridge, and only when the posting app
+ * is signed by that app's own key ([isGenuineBridgeApp]).
  * It only reads: it never fires a notification action, so it never answers, replies or dials.
  * Parsing and lookups run on one background thread; [OverlayCard] takes care of the main thread.
  */
@@ -33,6 +34,9 @@ class AppBridgeListener : NotificationListenerService() {
     /** elapsedRealtime of the last handled call per notification key. Touched only on [worker]. */
     private val handledAt = HashMap<String, Long>()
 
+    /** The trusted signing certificates per package. Tests replace them with a test certificate. */
+    internal var signingCerts: Map<String, Set<String>> = BRIDGE_SIGNING_CERTS
+
     override fun onNotificationPosted(sbn: StatusBarNotification) {
         val pkg = sbn.packageName
         val enabled =
@@ -41,9 +45,10 @@ class AppBridgeListener : NotificationListenerService() {
                 .filterValues { it }
                 .keys
         val isDebugShell = BuildConfig.DEBUG && pkg == SHELL_PACKAGE
-        if (pkg !in enabled && !isDebugShell) return
+        val trusted = pkg in enabled && isGenuineBridgeApp(packageManager, pkg, signingCerts)
+        if (!trusted && !isDebugShell) return
         val note = readNotification(sbn) ?: return
-        val learnNames = pkg in enabled // profile names are learned only for apps the user enabled
+        val learnNames = trusted // profile names are learned only for apps the user enabled
         worker.execute { handle(note, learnNames) }
     }
 
