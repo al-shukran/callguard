@@ -58,6 +58,7 @@ jobs:
 
   instrumented:
     name: Instrumented Tests
+    needs: acknowledge
     if: >-
       (github.event.issue.pull_request &&
       startsWith(github.event.comment.body, '/instrumented') &&
@@ -72,8 +73,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
-          # The comment run uses the workflow from master, so check out the PR head explicitly.
-          ref: refs/pull/${{ github.event.issue.number }}/head
+          # Check out the SHA that the acknowledge job read and set the pending status on.
+          ref: ${{ needs.acknowledge.outputs.sha }}
           # This job runs PR code, so keep the token out of .git/config.
           persist-credentials: false
 
