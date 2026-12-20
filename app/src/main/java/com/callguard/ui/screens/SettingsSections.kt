@@ -49,7 +49,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.FileProvider
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -70,7 +69,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.File
 import android.provider.Settings as AndroidSettings
 
 private enum class CfgTone { OK, BAD, OFF }
@@ -132,6 +130,10 @@ fun SettingsSections(
     val roleLauncher =
         rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
             perms = Perms.read(context)
+        }
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri != null) scope.launch { writeExport(context, graph, s, uri) }
         }
     val grantContacts: @Composable () -> Unit = {
         CfgStatusPill(
@@ -347,7 +349,7 @@ fun SettingsSections(
                 fill = CgColors.Surface,
                 edge = CgColors.Surface,
                 textColor = CgColors.White,
-                onClick = { scope.launch { exportAndShare(context, graph, s) } },
+                onClick = { exportLauncher.launch("callguard-export-${System.currentTimeMillis()}.json") },
             )
             Spacer(Modifier.height(12.dp))
             CfgActionPill(
@@ -402,29 +404,23 @@ fun SettingsSections(
     }
 }
 
-/** Writes settings and every stored record to one JSON file in the app's files dir, then opens the share sheet. */
-private suspend fun exportAndShare(
+/** Writes settings and every stored record as one JSON file to [uri], the location the user picked. */
+private suspend fun writeExport(
     context: Context,
     graph: AppGraph,
     settings: Settings,
+    uri: Uri,
 ) {
-    val uri =
-        withContext(Dispatchers.IO) {
-            val json =
-                JSONObject()
-                    .put("settings", settings.toJson())
-                    .put("data", JSONObject(graph.repos.exportJson()))
-            val dir = context.getExternalFilesDir(null) ?: context.filesDir
-            val file = File(dir, "callguard-export-${System.currentTimeMillis()}.json")
-            file.writeText(json.toString(2))
-            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-        }
-    val send =
-        Intent(Intent.ACTION_SEND)
-            .setType("application/json")
-            .putExtra(Intent.EXTRA_STREAM, uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-    context.startActivity(Intent.createChooser(send, null))
+    withContext(Dispatchers.IO) {
+        val json =
+            JSONObject()
+                .put("settings", settings.toJson())
+                .put("data", JSONObject(graph.repos.exportJson()))
+        context.contentResolver
+            .openOutputStream(uri)
+            ?.bufferedWriter()
+            ?.use { it.write(json.toString(2)) }
+    }
 }
 
 private fun Settings.toJson(): JSONObject =

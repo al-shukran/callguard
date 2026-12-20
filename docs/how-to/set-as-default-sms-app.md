@@ -22,7 +22,7 @@ The Messages screen shows that split: unread counts per thread, **INBOX** for wh
 
 Blocking texts depends on the role. Android delivers `SMS_DELIVER` to the default SMS app only, so while another app holds the role CallGuard's `SmsReceiver` only writes a log entry, and the other app shows and alerts for the message. Non-contact blocking, Ignore mode, and Silence mode therefore take effect on texts only while CallGuard is the default.
 
-Replying from a thread uses `SEND_SMS`, which the app requests the first time you send. MMS download is not implemented, so media messages are not fetched.
+Replying from a thread uses `SEND_SMS`, which the app requests the first time you send. MMS download is not implemented, so media messages are not fetched. A notice says that a picture or group message arrived, without its content.
 
 ## Verify
 

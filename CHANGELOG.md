@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- EXPORT LISTS & SETTINGS asks where to save the file and keeps no copy in app storage (#65).
+- Shortened message links keep the whole domain; only the path is cut (#66).
+- A picture or group message posts a notice that CallGuard cannot show it (#67).
+
 ## [0.2.0] - 2026-11-06
 
 ### Added
