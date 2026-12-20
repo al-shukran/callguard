@@ -96,7 +96,7 @@ The path depends on the SMS role. Under `ROLE_SMS`, `SmsDeliverReceiver` receive
 
 Without the role, `SmsReceiver` receives `SMS_RECEIVED` and calls `logOnly`. It requires `BROADCAST_SMS` of the sender, so only the system can deliver to it. The system SMS app stores and alerts, and CallGuard writes a log row.
 
-MMS download is not implemented. `MmsReceiver` exists so the SMS role has a complete receiver set, and it ignores the push.
+MMS download is not implemented. `MmsReceiver` exists so the SMS role has a complete receiver set. It does not fetch the message; it posts a notice that a picture or group message arrived.
 
 ## Flow: an app call
 

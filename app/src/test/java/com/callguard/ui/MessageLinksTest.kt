@@ -109,6 +109,12 @@ class MessageLinksTest {
     }
 
     @Test
+    fun shownLinkKeepsTheWholeHost() {
+        val text = "Update now at https://www.hdfcbank.com.secure-login-verify.example/kyc"
+        assertEquals(listOf("www.hdfcbank.com.secure-login-verify.example…"), shown(text))
+    }
+
+    @Test
     fun firstLinkIsTheOneInTheRow() {
         assertEquals("https://one.example", firstLinkUrl("a https://one.example and www.two.example"))
         assertEquals(null, firstLinkUrl("no links here"))

@@ -129,11 +129,11 @@ The other rows draw a three-bar drag handle. The handle is decoration: no drag g
 
 | Action | What it writes | What survives |
 |---|---|---|
-| EXPORT LISTS & SETTINGS | One JSON file, `callguard-export-<timestamp>.json`, holding `settings` and the full data export, shared through a chooser | Everything, unchanged |
+| EXPORT LISTS & SETTINGS | One JSON file, `callguard-export-<timestamp>.json`, holding `settings` and the full data export, written to the location the user picks in the system save dialog | Everything, unchanged |
 | CLEAR CACHE & LOGS | Clears the cache, both logs, and every reputation entry that is not a user mark | Lists, spam marks, settings |
 | RESET ALL | The same clear, then `SettingsStore.reset()`, which clears the preferences file except `lastEmergencyCallAt` and restores `Settings()` | Spam marks that the user set |
 
-The export file is written to the app's external files directory, or to the internal files directory when that is unavailable, and handed out through the `FileProvider` declared in the manifest. No storage permission is involved.
+The export file is written only to the location the user picks in the system save dialog. CallGuard keeps no copy in app storage. No storage permission is involved.
 
 ## Failure modes
 
