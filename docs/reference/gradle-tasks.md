@@ -71,7 +71,7 @@ The detekt block in `app/build.gradle.kts` sets `buildUponDefaultConfig = true`,
 
 Each job uploads its reports with `if: always()`, so they survive a failed step: `detekt-report`, `unit-test-reports`, `lint-results`, and `debug-apk`.
 
-`.github/workflows/instrumented.yml` runs the `Instrumented Tests` job. It runs on a push to `master`, nightly at 02:00 IST, on demand, and on a `/instrumented` comment from a maintainer on a pull request. The job enables KVM when the runner exposes `/dev/kvm`, starts an API 36 `google_apis` x86_64 `pixel_6` emulator with animations disabled, and runs `./gradlew connectedDebugAndroidTest` under a 45 minute job timeout. It uploads `instrumented-test-reports`.
+`.github/workflows/instrumented.yml` and `.github/workflows/instrumented-comment.yml` run the `Instrumented Tests` job. It runs on a push to `master`, nightly at 02:00 IST, on demand, and on a `/instrumented` comment from a maintainer on a pull request. The job enables KVM when the runner exposes `/dev/kvm`, starts an API 36 `google_apis` x86_64 `pixel_6` emulator with animations disabled, and runs `./gradlew connectedDebugAndroidTest` under a 45 minute job timeout. It uploads `instrumented-test-reports`.
 
 ## The release build
 
