@@ -1,6 +1,12 @@
 name: Set up build
 description: Installs JDK 21, the Android SDK platform-tools package and Gradle. Run actions/checkout first.
 
+inputs:
+  cache-read-only:
+    description: Restore the Gradle cache but never save it. Set to true in jobs that run pull request code.
+    required: false
+    default: 'false'
+
 runs:
   using: composite
   steps:
@@ -21,3 +27,5 @@ runs:
 
     - name: Set up Gradle
       uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4.4.3
+      with:
+        cache-read-only: ${{ inputs.cache-read-only }}
