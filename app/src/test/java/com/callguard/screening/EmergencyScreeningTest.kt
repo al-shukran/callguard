@@ -2,7 +2,13 @@ package com.callguard.screening
 
 import android.Manifest
 import android.app.Application
+import android.content.ContentProvider
+import android.content.ContentValues
 import android.content.Context
+import android.database.Cursor
+import android.database.MatrixCursor
+import android.net.Uri
+import android.provider.CallLog
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
 import com.callguard.data.CallLogEntry
@@ -17,6 +23,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
@@ -168,5 +175,84 @@ class EmergencyScreeningTest {
 
         assertEquals(ScreeningDecision.BLOCK, answer(null))
         assertEquals(ScreeningDecision.ALLOW, answer("12345678"))
+    }
+
+    @Test
+    fun emergencyCallInThePhoneCallLogOpensTheWindow() {
+        // Placed from another dialer: neither CallGuard service saw it, so only the phone's call log has it.
+        FakeCallLog.rows = listOf(Triple("112", now - hour, CallLog.Calls.OUTGOING_TYPE))
+        Robolectric.setupContentProvider(FakeCallLog::class.java, CallLog.AUTHORITY)
+        store.update { it.copy(blockList = setOf(stranger)) }
+
+        assertEquals(ScreeningDecision.BLOCK, answer(null))
+
+        shadowOf(context as Application).grantPermissions(Manifest.permission.READ_CALL_LOG)
+        assertEquals(ScreeningDecision.ALLOW, answer(stranger))
+        assertEquals(ScreeningDecision.ALLOW, answer(null))
+    }
+
+    @Test
+    fun callLogOpensNoWindowForOtherCalls() {
+        FakeCallLog.rows =
+            listOf(
+                Triple("112", now - EMERGENCY_CALLBACK_WINDOW_MILLIS, CallLog.Calls.OUTGOING_TYPE),
+                Triple("112", now - hour, CallLog.Calls.INCOMING_TYPE),
+                Triple(stranger, now - hour, CallLog.Calls.OUTGOING_TYPE),
+            )
+        Robolectric.setupContentProvider(FakeCallLog::class.java, CallLog.AUTHORITY)
+        shadowOf(context as Application).grantPermissions(Manifest.permission.READ_CALL_LOG)
+
+        assertFalse(EmergencyCalls.loggedEmergencyCall(context, now))
+        assertEquals(ScreeningDecision.BLOCK, answer(null))
+    }
+
+    @Test
+    fun phoneWithoutCallingHasNoEmergencyNumbers() {
+        // Thrown by TelephonyManager.isEmergencyNumber on a phone without FEATURE_TELEPHONY_CALLING, on every call.
+        assertFalse(EmergencyCalls.unsureIsEmergency { throw UnsupportedOperationException() })
+        assertTrue(EmergencyCalls.unsureIsEmergency { throw IllegalStateException() })
+        assertTrue(EmergencyCalls.unsureIsEmergency { null })
+        assertFalse(EmergencyCalls.unsureIsEmergency { false })
+    }
+}
+
+/** The phone's call log, holding [rows] of number, date and type. It ignores the selection, so readers check. */
+class FakeCallLog : ContentProvider() {
+    override fun onCreate() = true
+
+    override fun query(
+        uri: Uri,
+        projection: Array<out String>?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+        sortOrder: String?,
+    ): Cursor {
+        val cursor = MatrixCursor(arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.TYPE))
+        rows.forEach { (number, date, type) -> cursor.addRow(arrayOf<Any>(number, date, type)) }
+        return cursor
+    }
+
+    override fun getType(uri: Uri): String? = null
+
+    override fun insert(
+        uri: Uri,
+        values: ContentValues?,
+    ): Uri? = null
+
+    override fun delete(
+        uri: Uri,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ) = 0
+
+    override fun update(
+        uri: Uri,
+        values: ContentValues?,
+        selection: String?,
+        selectionArgs: Array<out String>?,
+    ) = 0
+
+    companion object {
+        var rows: List<Triple<String, Long, Int>> = emptyList()
     }
 }

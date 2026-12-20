@@ -32,7 +32,9 @@ An emergency call is allowed before every rule and every setting, the block list
 
 Each check answers yes when it cannot tell, for example when the telephony service throws. An unsure case rings.
 
-CallGuard learns of an outgoing emergency call when the screening service or, with the dialer role, the in-call service sees it. `SettingsStore.lastEmergencyCallAt` keeps the time, and a settings reset keeps it too. An emergency call that neither service sees opens no window. Emergency callback mode still covers the callbacks the network marks.
+CallGuard learns of an outgoing emergency call when the screening service or, with the dialer role, the in-call service sees it. `SettingsStore.lastEmergencyCallAt` keeps the time, and a settings reset keeps it too. An emergency call that neither service sees, such as one placed from another dialer, is found in the phone's call log (`EmergencyCalls.loggedEmergencyCall`): an outgoing call to an emergency number less than 2 hours earlier opens the window as well. That check needs READ_CALL_LOG, and a call log that cannot be read adds nothing, so a lasting failure does not let every call past the settings. Emergency callback mode still covers the callbacks the network marks.
+
+`TelephonyManager.isEmergencyNumber` throws `UnsupportedOperationException` on a phone without the calling feature. Such a phone has no emergency numbers, so that failure answers no; any other failure answers yes.
 
 A text from an emergency number notifies too, before the lists and the sender settings: see `MessageFilterPolicy`.
 

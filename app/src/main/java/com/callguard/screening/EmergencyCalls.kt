@@ -1,8 +1,10 @@
 package com.callguard.screening
 
 import android.content.Context
+import android.provider.CallLog
 import android.telephony.TelephonyManager
 import com.callguard.CallGuardApp
+import com.callguard.calllog.hasReadCallLog
 
 /**
  * After an outgoing emergency call, every incoming call rings for this long, so the emergency service can call back
@@ -33,14 +35,24 @@ object EmergencyCalls {
         raw: String?,
     ): Boolean {
         val number = raw?.trim()?.takeIf { it.isNotEmpty() } ?: return false
-        return runCatching { context.getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(number) }
-            .getOrNull() ?: true
+        return unsureIsEmergency { context.getSystemService(TelephonyManager::class.java)?.isEmergencyNumber(number) }
     }
+
+    /**
+     * Runs one emergency number [check]. No answer, or a failure, counts as an emergency number, except
+     * [UnsupportedOperationException]: the phone has no calling feature, so it has no emergency numbers. That failure
+     * is permanent, and counting it would let every text past the block list.
+     */
+    internal fun unsureIsEmergency(check: () -> Boolean?): Boolean =
+        runCatching(check).fold(
+            onSuccess = { it ?: true },
+            onFailure = { it !is UnsupportedOperationException },
+        )
 
     /**
      * Whether an incoming call must ring: the caller is an emergency number, the phone is in emergency callback mode
      * ([inCallbackMode], Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE), or an emergency call went out within
-     * [EMERGENCY_CALLBACK_WINDOW_MILLIS].
+     * [EMERGENCY_CALLBACK_WINDOW_MILLIS], as CallGuard recorded it or the phone's call log shows it.
      */
     fun mustRing(
         context: Context,
@@ -52,7 +64,40 @@ object EmergencyCalls {
             isEmergencyNumber(context, raw) ||
             runCatching { CallGuardApp.graph(context).settingsStore.lastEmergencyCallAt }
                 .map { inEmergencyCallbackWindow(now, it) }
-                .getOrDefault(true)
+                .getOrDefault(true) ||
+            loggedEmergencyCall(context, now)
+
+    /**
+     * Whether the phone's call log holds an outgoing call to an emergency number inside the callback window. This
+     * covers an emergency call that CallGuard did not see, such as one placed from another dialer. False without
+     * READ_CALL_LOG or when the log cannot be read: a failure that lasts would otherwise let every call past the
+     * settings.
+     */
+    fun loggedEmergencyCall(
+        context: Context,
+        now: Long,
+    ): Boolean {
+        if (!hasReadCallLog(context)) return false
+        val since = now - EMERGENCY_CALLBACK_WINDOW_MILLIS
+        return runCatching {
+            context.contentResolver
+                .query(
+                    CallLog.Calls.CONTENT_URI,
+                    arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.TYPE),
+                    "${CallLog.Calls.TYPE} = ? AND ${CallLog.Calls.DATE} > ?",
+                    arrayOf(CallLog.Calls.OUTGOING_TYPE.toString(), since.toString()),
+                    null,
+                )?.use { c ->
+                    var found = false
+                    while (!found && c.moveToNext()) {
+                        found = c.getInt(2) == CallLog.Calls.OUTGOING_TYPE &&
+                            inEmergencyCallbackWindow(now, c.getLong(1)) &&
+                            isEmergencyNumber(context, c.getString(0))
+                    }
+                    found
+                } == true
+        }.getOrDefault(false)
+    }
 
     /**
      * Records an outgoing call to an emergency number, which opens the callback window. [networkEmergency] is

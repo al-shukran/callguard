@@ -115,7 +115,7 @@ A DLT sender ID is stored under its brand header. For example, VM-HDFCBK-S is st
 
 ## Emergency calls
 
-No setting applies to an emergency call. An incoming call rings, whatever the modes and the lists, when the caller is an emergency number, when the phone is in emergency callback mode, or for 2 hours after an outgoing emergency call. A text from an emergency number notifies. The time of the latest outgoing emergency call is kept in the `settings` preferences file under `lastEmergencyCallAt`. RESET ALL keeps it.
+No setting applies to an emergency call. An incoming call rings, whatever the modes and the lists, when the caller is an emergency number, when the phone is in emergency callback mode, or for 2 hours after an outgoing emergency call, whether CallGuard saw that call or the phone's call log shows it (with READ_CALL_LOG). A text from an emergency number notifies. The time of the latest outgoing emergency call is kept in the `settings` preferences file under `lastEmergencyCallAt`. RESET ALL keeps it.
 
 ## Identity source rows on the Guard tab
 
