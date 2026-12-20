@@ -14,6 +14,8 @@ jobs:
     permissions:
       # Read the previous release and publish the new one.
       contents: write
+      # Read the CI runs for the tagged commit.
+      actions: read
     # The signing secrets belong in this environment, with required reviewers (Settings > Environments). That gates them.
     environment: release
     steps:
@@ -26,6 +28,19 @@ jobs:
       # Catches a v* tag on the wrong commit. Not a security boundary: the tagged commit supplies this file.
       - name: Check the tag is on master
         run: bash .github/scripts/release-ref-check.sh "$GITHUB_SHA" origin/master
+
+      # CI runs on master for each push. The tagged commit needs a green CI run there before anything is built.
+      # Not a security boundary on its own: the tagged commit supplies this file. The release environment reviewer gates the run.
+      - name: Check CI passed on the tagged commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          green="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=push&branch=master&head_sha=$GITHUB_SHA&per_page=100" --jq '[.workflow_runs[] | select(.conclusion == "success")] | length')"
+          if [ "$green" -lt 1 ]; then
+            echo "::error::CI has no green run on master for $GITHUB_SHA. Let CI pass on that commit, then push the tag again."
+            exit 1
+          fi
+          echo "CI passed on $GITHUB_SHA ($green green run(s))."
 
       - name: Check the tag matches versionName
         env:
