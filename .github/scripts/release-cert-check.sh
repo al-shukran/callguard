@@ -18,7 +18,10 @@ digests() {
     printf 'apksigner verify --print-certs %s failed:\n%s\n' "$1" "$out" >&2
     return 1
   fi
-  found="$(printf '%s\n' "$out" | sed -n 's/^Signer #[0-9]* certificate SHA-256 digest: //p' | sort)"
+  # build-tools 36 prints "Signer #1 certificate SHA-256 digest: <hex>"; build-tools 37 prints one line per
+  # scheme, "V2 Signer: certificate SHA-256 digest: <hex>". sort -u folds one key listed under several schemes.
+  found="$(printf '%s\n' "$out" |
+    sed -n -E 's/^(Signer #[0-9]+|V[0-9]+(\.[0-9]+)? Signer( #[0-9]+)?:) certificate SHA-256 digest: //p' | sort -u)"
   if [ -z "$found" ]; then
     printf 'apksigner printed no signer certificate digest for %s:\n%s\n' "$1" "$out" >&2
     return 1
