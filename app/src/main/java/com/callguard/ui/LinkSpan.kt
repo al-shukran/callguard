@@ -48,14 +48,33 @@ private fun isTrailingNoise(text: String): Boolean {
 }
 
 /**
- * The link as shown in a bubble. A link of up to [max] characters is unchanged. A longer one loses its https:// and,
- * when it is still too long, keeps its start and ends with "…". The link still opens the full address.
+ * The link as shown in a bubble. A link of up to [max] characters is unchanged. A longer one loses its https://.
+ * When it is still too long, its host is shown whole and its path is cut and ends with "…", so the shown text always
+ * names the real domain. The link still opens the full address.
  */
 fun shortenLink(
     text: String,
     max: Int = LINK_DISPLAY_MAX,
 ): String {
-    if (text.length <= max) return text
     val bare = text.replace(SCHEME, "")
-    return if (bare.length <= max) bare else bare.take(max - 1) + "…"
+    return when {
+        text.length <= max -> text
+        bare.length <= max -> bare
+        else -> cutPath(bare, max)
+    }
+}
+
+/** [bare] cut to [max] characters by its path. The host is never cut; a host longer than [max] is shown whole. */
+private fun cutPath(
+    bare: String,
+    max: Int,
+): String {
+    val hostEnd = bare.indexOfFirst { it == '/' || it == '?' || it == '#' }.let { if (it < 0) bare.length else it }
+    val host = bare.take(hostEnd)
+    val room = max - host.length - 1
+    return when {
+        hostEnd == bare.length -> host
+        room <= 0 -> "$host…"
+        else -> host + bare.substring(hostEnd, hostEnd + room) + "…"
+    }
 }
