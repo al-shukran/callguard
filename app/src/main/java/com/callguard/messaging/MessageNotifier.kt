@@ -21,6 +21,7 @@ object MessageNotifier {
     private const val CHANNEL_SILENT = "messages_silent"
     private const val CHANNEL_OTP_QUIET = "otp_silent"
     private const val TAG_PREFIX = "sms:"
+    private const val TAG_MMS = "mms-unsupported"
     private const val NOTIFICATION_ID = 0
 
     /** RemoteInput needs a mutable PendingIntent from Android 12 on. */
@@ -84,6 +85,27 @@ object MessageNotifier {
         number: PhoneNumber,
     ) {
         NotificationManagerCompat.from(context).cancel(TAG_PREFIX + number.e164, NOTIFICATION_ID)
+    }
+
+    /** Posts a notice that a picture or group message arrived. CallGuard cannot show MMS, so the notice says so. */
+    fun postUnsupportedMms(context: Context) {
+        val manager = NotificationManagerCompat.from(context)
+        if (!manager.areNotificationsEnabled()) return
+        ensureChannels(context)
+        val notification =
+            NotificationCompat
+                .Builder(context, CHANNEL_SOUND)
+                .setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setContentTitle("Picture or group message")
+                .setContentText("A picture or group message arrived. CallGuard cannot show it yet.")
+                .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                .setAutoCancel(true)
+                .build()
+        try {
+            manager.notify(TAG_MMS, NOTIFICATION_ID, notification)
+        } catch (e: SecurityException) {
+            // POST_NOTIFICATIONS was revoked between the check and the post.
+        }
     }
 
     private fun replyAction(
