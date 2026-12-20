@@ -49,7 +49,7 @@ The Static checks, Unit tests, Android lint, and Debug build jobs upload their r
 
 A pull request is test-only when its branch name starts with `test/`, or when its author is listed in the `TEST_ONLY_AUTHORS` repository variable. A test-only PR may change only files under `app/src/test/` and `app/src/androidTest/`. It may not delete or rename a file, add `@Ignore` or `@Disabled`, or remove an assertion. To run the check on your branch, use `bash .github/scripts/scope-check.sh origin/master true`.
 
-The Instrumented Tests job runs from `.github/workflows/instrumented.yml`. It does not run on every pull request. It runs:
+The Instrumented Tests job runs from `.github/workflows/instrumented.yml`, and a `/instrumented` comment runs it from `.github/workflows/instrumented-comment.yml`. It does not run on every pull request. It runs:
 
 - On every push to `master` that changes a file outside the docs paths below.
 - Every night at 02:00 IST (cron `30 20 * * *`, in UTC).
