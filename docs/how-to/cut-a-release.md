@@ -2,7 +2,7 @@
 
 Pushing a tag that starts with `v` builds a signed APK and publishes it as a GitHub Release. You need write access to the repository, a release keystore, and the four signing secrets already stored in the `release` environment.
 
-The release job builds and publishes; it does not run the tests. Merge to `master` and let CI pass first, since CI is what runs `ktlintCheck`, `detekt`, `lint`, `testDebugUnitTest`, and `assembleDebug`. The instrumented tests run on the push to `master`, from `instrumented.yml`.
+The release workflow builds and publishes; it does not run the tests. Merge to `master` and let CI pass on the commit you tag first, since CI is what runs `ktlintCheck`, `detekt`, `lint`, `testDebugUnitTest`, and `assembleDebug`. The instrumented tests run on the push to `master`, from `instrumented.yml`.
 
 ## 1. Bump the version
 
@@ -58,7 +58,7 @@ git push origin v0.1.0
 
 ## What the workflow does
 
-`.github/workflows/release.yml` runs on a pushed tag matching `v*`, with write access to the repository contents, in the `release` environment. It stops first unless `master` already contains the tagged commit. This catches a tag placed on the wrong commit. It is not a security boundary, because GitHub runs the workflow file of the tagged commit. The protected `release` environment is the boundary: required reviewers approve each release before the job can read the environment secrets.
+`.github/workflows/release.yml` runs on a pushed tag matching `v*`, with write access to the repository contents, in the `release` environment. A `Release checks` job runs first, before the environment asks a reviewer. It stops unless `master` already contains the tagged commit, unless `.github/scripts/release-ci-check.sh` finds a green `push` run of `ci.yml` on `master` for that commit, and unless the tag matches `versionName`. This catches a tag placed on the wrong commit or on a commit that CI did not pass. These checks are not a security boundary, because GitHub runs the workflow file of the tagged commit. The protected `release` environment is the boundary: required reviewers approve each release before the job can read the environment secrets.
 
 It stops before building if any of the four signing secrets is empty, so a repository without signing secrets cannot publish an unsigned APK as a release. It then decodes the blob into a temporary keystore, runs `./gradlew assembleRelease` with the four values as environment variables, and deletes the temporary keystore whether the build passed or not.
 
@@ -74,6 +74,7 @@ Every update to an installed app has to carry the same signing key, so losing th
 
 - **The job fails at "Check signing secrets"**: one of the four `CALLGUARD_*` secrets is missing or empty. Secrets do not travel with a fork, so add all four to the `release` environment of the repository you are tagging.
 - **The job fails at "Check the tag is on master"**: the tag points at a commit that `master` does not contain. Merge the release PR first, then tag the merge commit on `master`.
+- **The job fails at "Check CI passed on the tagged commit"**: CI has no green push run on `master` for the tagged commit. A later push to `master` cancels the CI run of an earlier commit, so tag the commit whose CI passed. Once CI is green on it, re-run the failed jobs.
 - **The job fails at "Check the tag matches versionName"**: the tag and `versionName` differ. Fix `versionName` in a PR, or delete the tag and tag the right version.
 - **The job fails at "Check the signing certificate against the previous release"**: the secrets hold another keystore than the one that signed the latest release. Store the original keystore in the `release` environment.
 - **Pushing the tag starts nothing**: the tag has to begin with `v`. A tag named `0.1.0` triggers no workflow; `v0.1.0` does.
