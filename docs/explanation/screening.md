@@ -22,9 +22,23 @@ An ordered list was chosen because it can be tested as a table. `ScreeningPolicy
 - The order is a product decision that has to be defended in prose. A scoring model would hide the same decision inside weights.
 - Silence mode cannot act on a number with a resolved name, even a name the app learned itself. The unknown test is "not in contacts and no name from any source", which is stricter than "not in contacts".
 
+## Why an emergency call always rings
+
+An emergency call is allowed before every rule and every setting, the block list included. `answerFor` applies this to the full screening result and to the deadline fallback alike. `EmergencyCalls.mustRing` treats an incoming call as an emergency call in three cases:
+
+- The caller is an emergency number, by `TelephonyManager.isEmergencyNumber`. The platform builds that list from the SIM, the network and the region.
+- The call carries `Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE`, so the phone is in emergency callback mode.
+- An outgoing emergency call was placed less than 2 hours earlier (`EMERGENCY_CALLBACK_WINDOW_MILLIS`). An emergency service can call back from any number, so every incoming call rings in that window. The platform uses the same 2 hours for its own block list.
+
+Each check answers yes when it cannot tell, for example when the telephony service throws. An unsure case rings.
+
+CallGuard learns of an outgoing emergency call when the screening service or, with the dialer role, the in-call service sees it. `SettingsStore.lastEmergencyCallAt` keeps the time, and a settings reset keeps it too. An emergency call that neither service sees opens no window. Emergency callback mode still covers the callbacks the network marks.
+
+A text from an emergency number notifies too, before the lists and the sender settings: see `MessageFilterPolicy`.
+
 ## Why the deadline is 2.5 seconds
 
-`SCREENING_DEADLINE_MILLIS` is `2500`. The platform allows a few seconds, and the constant leaves a margin for the answer to travel back. The timer fires an answer computed before the full screening started: the block list applies, and everything else is allowed.
+`SCREENING_DEADLINE_MILLIS` is `2500`. The platform allows a few seconds, and the constant leaves a margin for the answer to travel back. The timer answers without the full screening: the block list applies, and everything else is allowed. An emergency call is allowed even when its number is block-listed.
 
 The fallback is deliberately narrow. Its job is to make sure the one thing the user explicitly asked for still happens when the phone is slow: a blocked number is still rejected. Everything else rings. A ring that should have been silenced is recoverable, since the user can ignore the call and mark the number afterwards. A block that arrives after the call already rang would be a lie in the log.
 
@@ -49,11 +63,13 @@ The screening service records the verdict before it calls `respondToCall`, becau
 
 The record has to outlive the call because an outgoing call can be screened after Telecom has added it. Entries expire after one hour, and the in-call service forgets the entry when Telecom removes the call. A number with no usable handle is keyed as `PRIVATE`, which is also what the log stores for a hidden caller.
 
+The same key is the number a call is screened under (`screeningNumber`). A number that does not normalize keeps its trimmed text, and a hidden call is `PRIVATE`. Neither is in the phonebook, so contacts only blocks both, and the block list and silence mode apply to both. A hidden call never counts as a repeat caller, because two hidden calls need not come from the same number.
+
 ## What happens after the answer
 
 Nothing in this section delays the call, because all of it runs after the response was sent.
 
-The call is logged with the answer that went out. A CNAP name is shown for that call only and is not stored in the cache: the caller's carrier sets it, so it is not proof of identity for a later call or text. Entries with origin `call` that version 0.2.0 and earlier stored are never read. For an incoming call with a number, the service then posts either a caller ID card or a blocked notice. The card shows the name or `UNKNOWN`, the number, the source, the confidence, and the spam score when the number is likely spam.
+The call is logged with the answer that went out. A CNAP name is shown for that call only and is not stored in the cache: the caller's carrier sets it, so it is not proof of identity for a later call or text. Entries with origin `call` that version 0.2.0 and earlier stored are never read. For an incoming call, the service then posts either a caller ID card or a blocked notice. A hidden call gets the blocked notice when it is blocked, and never a card. The card shows the name or `UNKNOWN`, the number, the source, the confidence, and the spam score when the number is likely spam.
 
 Three conditions change that. A blocked call gets a low-importance notice on the `blocked` channel and no card. While CallGuard holds the dialer role, no card and no overlay are posted, because the in-call screen already shows who is calling. The overlay card appears only with the overlay permission; without it, `OverlayCard` posts a heads-up notification on the `caller_id` channel instead.
 

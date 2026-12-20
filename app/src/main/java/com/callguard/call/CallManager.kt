@@ -15,6 +15,7 @@ import com.callguard.data.CallLogEntry
 import com.callguard.data.Direction
 import com.callguard.identity.Confidence
 import com.callguard.identity.SourceKind
+import com.callguard.screening.EmergencyCalls
 import com.callguard.screening.ScreeningDecision
 import com.callguard.screening.ScreeningVerdicts
 import com.callguard.screening.trustedCnapName
@@ -124,6 +125,12 @@ object CallManager {
         call.registerCallback(callback)
         resolve(entry)
         val context = appContext
+        if (context != null && direction == Direction.OUTGOING) {
+            val networkEmergency = details.hasProperty(Call.Details.PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL)
+            scope.launch(Dispatchers.IO) {
+                runCatching { EmergencyCalls.noteOutgoing(context, raw, networkEmergency, now) }
+            }
+        }
         // A placed call, or a ringing call while CallGuard is in front, brings the in-call screen up. Over another app
         // a ringing call only raises its heads-up, and tapping that opens the screen.
         if (context != null && startsInCallUi(direction, entry.phase, entry.silencedByScreening, uiVisible, isScreenOn(context))) {

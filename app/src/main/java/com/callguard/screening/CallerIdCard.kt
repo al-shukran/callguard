@@ -108,7 +108,7 @@ class CallerIdNotifier(
             Notification
                 .Builder(context, CHANNEL_BLOCKED)
                 .setSmallIcon(android.R.drawable.sym_call_missed)
-                .setContentTitle("Blocked ${name ?: displayNumber(number.e164)}")
+                .setContentTitle("Blocked ${name ?: if (number.e164 == ScreeningVerdicts.PRIVATE_KEY) "private number" else displayNumber(number.e164)}")
                 .setContentText(if (name != null) "Call rejected · ${displayNumber(number.e164)}" else "Call rejected")
                 .setAutoCancel(true)
                 .setContentIntent(open)

@@ -44,9 +44,21 @@ class SettingsStore(
         prefs.edit().putLong(LAST_DELIVERY_TEXT, at).apply()
     }
 
+    /** When the latest outgoing emergency call was placed, or null. See screening/EmergencyCalls.kt. */
+    var lastEmergencyCallAt: Long?
+        get() = if (prefs.contains(LAST_EMERGENCY_CALL)) prefs.getLong(LAST_EMERGENCY_CALL, 0L) else null
+        set(at) {
+            val editor = prefs.edit()
+            if (at == null) editor.remove(LAST_EMERGENCY_CALL) else editor.putLong(LAST_EMERGENCY_CALL, at)
+            editor.apply()
+        }
+
+    /** Restores the default settings. The time of the latest emergency call stays, so its callbacks still ring. */
     @Synchronized
     fun reset() {
+        val emergencyAt = lastEmergencyCallAt
         prefs.edit().clear().apply()
+        lastEmergencyCallAt = emergencyAt
         state.value = Settings()
     }
 
@@ -126,6 +138,7 @@ class SettingsStore(
         const val REPEAT_RING = "repeatCallersRing"
         const val DELIVERY_RING = "deliveryWindowRing"
         const val LAST_DELIVERY_TEXT = "lastDeliveryTextAt"
+        const val LAST_EMERGENCY_CALL = "lastEmergencyCallAt"
         const val SHOW_CARD = "showCardForUnknown"
         const val ONLINE = "onlineLookup"
         const val GOOGLE = "googleContacts"

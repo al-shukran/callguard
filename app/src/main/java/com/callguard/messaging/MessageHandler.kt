@@ -9,6 +9,7 @@ import com.callguard.bridge.OverlayCard
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
 import com.callguard.data.MessageLogEntry
+import com.callguard.screening.EmergencyCalls
 import com.callguard.spam.classify.SmsClassifier
 import com.callguard.spam.classify.SmsKind
 import com.callguard.spam.classify.SmsVerdict
@@ -109,6 +110,7 @@ object MessageHandler {
                 verdict = verdict,
                 settings = graph.effectiveSettings(),
                 inContacts = graph.isInContacts(number),
+                emergency = EmergencyCalls.isEmergencyNumber(context, sender),
             )
         return Decision(number, identity.name, outcome, verdict.kind)
     }

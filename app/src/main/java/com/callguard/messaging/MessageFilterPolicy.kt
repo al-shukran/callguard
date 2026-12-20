@@ -12,6 +12,7 @@ enum class MessageOutcome { NOTIFY, SILENCED, QUIET_INBOX, BLOCKED }
 class MessageFilterPolicy {
     /**
      * Rules are applied in order:
+     * 0. A text from an [emergency] number notifies, whatever the settings.
      * 1. Block list, then allow list.
      * 2. The sender's ring or mute setting. RING notifies and MUTE silences, even for a contact.
      * 3. A contact: notify, or the quiet inbox when the number reputation says spam.
@@ -26,9 +27,14 @@ class MessageFilterPolicy {
         verdict: SmsVerdict,
         settings: Settings,
         inContacts: Boolean,
+        emergency: Boolean,
     ): MessageOutcome {
         val e164 = identity.number.e164
         return when {
+            emergency -> {
+                MessageOutcome.NOTIFY
+            }
+
             e164 in settings.blockList -> {
                 MessageOutcome.BLOCKED
             }

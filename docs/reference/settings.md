@@ -41,7 +41,7 @@ The TEXTS THAT RING switches are on the Guard tab. The sender actions are in the
 
 ### CONTACTS ONLY
 
-When on, any number that is not in the phonebook is blocked: calls are rejected. Texts from such a number are stored, logged as blocked, and produce no alert, unless a kind in TEXTS THAT RING rings or the text looks like spam. The check runs after the allow list, so an allow-listed non-contact still rings.
+When on, any number that is not in the phonebook is blocked: calls are rejected. This includes a call whose number does not normalize to E.164 and a hidden caller, which are screened under the trimmed text and `PRIVATE`. An emergency call is never blocked: see [Emergency calls](#emergency-calls). Texts from such a number are stored, logged as blocked, and produce no alert, unless a kind in TEXTS THAT RING rings or the text looks like spam. The check runs after the allow list, so an allow-listed non-contact still rings.
 
 The setting only applies while `READ_CONTACTS` is granted. `AppGraph.effectiveSettings()` copies the settings with `contactsOnly = false` when the permission is missing, which keeps the screening and messaging policies free of permission checks. The Guard tab shows a `GRANT CONTACTS` pill under the row in that state, and the Contacts screen shows the same request.
 
@@ -89,7 +89,7 @@ Turns on `OnlineLookupSource`. The source reports itself available when the swit
 
 ### WHATSAPP and WHATSAPP BUSINESS
 
-Each switch adds or removes one entry in `bridgeApps`, which maps a package name to a Boolean. `AppBridgeListener` ignores notifications from a package that is not in the map with the value `true`. The value also decides whether a name learned from that app may be used later: `AppProfileSource` reads a cached name whose origin is `app:<package>` only while the bridge is enabled for `<package>`.
+Each switch adds or removes one entry in `bridgeApps`, which maps a package name to a Boolean. `AppBridgeListener` ignores notifications from a package that is not in the map with the value `true`, and from a package that is not signed by WhatsApp's certificate (`isGenuineBridgeApp`). The value also decides whether a name learned from that app may be used later: `AppProfileSource` reads a cached name whose origin is `app:<package>` only while the bridge is enabled for `<package>`.
 
 ### Allow list and block list
 
@@ -113,6 +113,10 @@ When a sender has an action, its label changes to STOP ALWAYS RINGING or UNMUTE.
 
 A DLT sender ID is stored under its brand header. For example, VM-HDFCBK-S is stored as HDFCBK. So one action also covers AX-HDFCBK and other prefixes of that brand.
 
+## Emergency calls
+
+No setting applies to an emergency call. An incoming call rings, whatever the modes and the lists, when the caller is an emergency number, when the phone is in emergency callback mode, or for 2 hours after an outgoing emergency call. A text from an emergency number notifies. The time of the latest outgoing emergency call is kept in the `settings` preferences file under `lastEmergencyCallAt`. RESET ALL keeps it.
+
 ## Identity source rows on the Guard tab
 
 The `IDENTITY SOURCES · ORDER` section lists eight sources in the fixed order the resolution policy uses: CNAP, Contacts, Google Contacts, Operator Service, App Profile, Cache, Bundled DB, Online Lookup. The order is not a preference. It comes from the `rank` value on `SourceKind` (`app/src/main/java/com/callguard/identity/Resolution.kt`), and nothing on the screen writes it back.
@@ -127,7 +131,7 @@ The other rows draw a three-bar drag handle. The handle is decoration: no drag g
 |---|---|---|
 | EXPORT LISTS & SETTINGS | One JSON file, `callguard-export-<timestamp>.json`, holding `settings` and the full data export, shared through a chooser | Everything, unchanged |
 | CLEAR CACHE & LOGS | Clears the cache, both logs, and every reputation entry that is not a user mark | Lists, spam marks, settings |
-| RESET ALL | The same clear, then `SettingsStore.reset()`, which clears the preferences file and restores `Settings()` | Spam marks that the user set |
+| RESET ALL | The same clear, then `SettingsStore.reset()`, which clears the preferences file except `lastEmergencyCallAt` and restores `Settings()` | Spam marks that the user set |
 
 The export file is written to the app's external files directory, or to the internal files directory when that is unavailable, and handed out through the `FileProvider` declared in the manifest. No storage permission is involved.
 

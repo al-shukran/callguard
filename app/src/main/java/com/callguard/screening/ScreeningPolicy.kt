@@ -11,6 +11,7 @@ class ScreeningPolicy {
     /**
      * Rules are applied in order: block list, allow list, contacts only, spam, unknown caller in silence mode, else allow.
      * Callers pass settings from AppGraph.effectiveSettings(), which clears contactsOnly without READ_CONTACTS.
+     * An emergency call is allowed before these rules: [answerFor] never sends a rejection or silence for it.
      */
     fun decide(
         identity: ResolutionResult,

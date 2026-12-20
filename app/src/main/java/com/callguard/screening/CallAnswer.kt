@@ -33,17 +33,20 @@ fun ScreeningDecision.logOutcome(): String =
 
 /**
  * The decision sent for one call.
- * Outgoing calls are always allowed. [screened] is the full screening result, or null when the deadline passed first;
- * without it only the block list applies, so a block-listed number is still rejected in time.
+ * Outgoing calls are always allowed. An [emergency] call (see [EmergencyCalls.mustRing]) is always allowed too, before
+ * every setting, the block list included. [screened] is the full screening result, or null when the deadline passed
+ * first; without it only the block list applies, so a block-listed number is still rejected in time.
  */
 fun answerFor(
     direction: Direction,
     e164: String?,
     settings: Settings,
     screened: ScreeningDecision?,
+    emergency: Boolean,
 ): ScreeningDecision =
     when {
         direction == Direction.OUTGOING -> ScreeningDecision.ALLOW
+        emergency -> ScreeningDecision.ALLOW
         screened != null -> screened
         e164 != null && e164 in settings.blockList -> ScreeningDecision.BLOCK
         else -> ScreeningDecision.ALLOW
