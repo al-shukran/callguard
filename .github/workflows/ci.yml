@@ -35,6 +35,9 @@ jobs:
           bash .github/scripts/release-ref-check-test.sh
           bash .github/scripts/release-ci-check-test.sh
           bash .github/scripts/release-cert-check-test.sh
+          bash .github/scripts/release-notes-test.sh
+          bash .github/scripts/release-workflow-check-test.sh
+          bash .github/scripts/release-workflow-check.sh
 
       - name: Test the CodeQL Kotlin check
         run: bash .github/scripts/codeql-kotlin-check-test.sh
