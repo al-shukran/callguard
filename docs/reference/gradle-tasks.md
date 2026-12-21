@@ -75,7 +75,7 @@ Each job uploads its reports with `if: always()`, so they survive a failed step:
 
 ## The release build
 
-`.github/workflows/release.yml` runs on a tag that matches `v*`. It fails before building when the repository secret `CALLGUARD_KEYSTORE_BASE64` is absent, so a tag cannot publish an unsigned APK as a release. It decodes the keystore to `$RUNNER_TEMP/callguard-release.jks`, runs `./gradlew assembleRelease`, creates a GitHub release with the APK and generated release notes, and deletes the decoded keystore in a step that runs even on failure.
+`.github/workflows/release.yml` runs on a tag that matches `v*`. Its build job runs in the protected `release` environment and fails before building when the secret `CALLGUARD_KEYSTORE_BASE64` is absent, so a tag cannot publish an unsigned APK as a release. It decodes the keystore to `$RUNNER_TEMP/callguard-release.jks`, runs `./gradlew assembleRelease`, deletes the decoded keystore in a step that runs even on failure, and creates a GitHub release with the APK and the `CHANGELOG.md` notes of the version. [Cut a release](../how-to/cut-a-release.md) lists every check.
 
 The release signing config is built from four environment variables, all read by `app/build.gradle.kts`:
 
