@@ -1,5 +1,6 @@
 package com.callguard.bridge
 
+import com.callguard.FuzzInputs
 import com.callguard.core.PhoneNumber
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,5 +77,18 @@ class BridgeParserTest {
         assertNull(BridgeParser.profileName("~ 98200 11223"))
         assertNull(BridgeParser.profileName("Priya Sharma"))
         assertNull(BridgeParser.profileName(null))
+    }
+
+    @Test(timeout = 10_000)
+    fun parsersNeverThrowOnMalformedInput() {
+        for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
+            BridgeParser.numberIn(raw)
+            BridgeParser.isCall(null, listOf(raw), listOf(raw))
+            BridgeParser.isVideoCall(listOf(raw, null))
+            BridgeParser.profileName(raw)?.let { name ->
+                assertTrue(name.length <= 40)
+                assertTrue(name.any { it.isLetter() })
+            }
+        }
     }
 }

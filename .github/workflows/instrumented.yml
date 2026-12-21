@@ -42,6 +42,21 @@ jobs:
       - name: Set up build
         uses: ./.github/actions/setup
 
+      # Plugin resolution can fail on a transient network error (run 50696522779, 2026-12-20),
+      # so configure the build up to three times before the emulator starts.
+      - name: Configure Gradle with retry
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew help --console=plain; then
+              exit 0
+            fi
+            echo "Gradle configuration failed on attempt $attempt"
+            if [ "$attempt" -lt 3 ]; then
+              sleep 30
+            fi
+          done
+          exit 1
+
       # Only the Linux runners expose /dev/kvm; without it the emulator is unusably slow.
       - name: Enable KVM
         run: |

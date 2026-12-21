@@ -1,6 +1,8 @@
 package com.callguard.spam.classify
 
+import com.callguard.FuzzInputs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SenderParserTest {
@@ -35,5 +37,16 @@ class SenderParserTest {
         assertEquals(SenderKind.OTHER, SenderParser.parse("SYNTHBANK").kind)
         assertEquals(SenderKind.OTHER, SenderParser.parse("+1 555 123 4567").kind)
         assertEquals(SenderKind.OTHER, SenderParser.parse("Jio-Care").kind)
+    }
+
+    @Test(timeout = 10_000)
+    fun parseNeverThrowsAndDltNamesAreWellFormed() {
+        for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
+            val info = SenderParser.parse(raw)
+            if (info.kind == SenderKind.DLT) {
+                assertTrue(info.name.length in 2..12)
+                assertEquals(info.name, info.name.uppercase())
+            }
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.callguard.messaging
 
+import com.callguard.FuzzInputs
 import com.callguard.core.PhoneNumber
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -65,5 +66,13 @@ class SmsAddressTest {
     @Test
     fun senderKeyOfBareAlphanumericSenderIsUpperCase() {
         assertEquals("HDFCBK", senderKey("hdfcbk"))
+    }
+
+    @Test(timeout = 10_000)
+    fun addressKeysNeverThrowOnMalformedInput() {
+        for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
+            assertTrue(addressToNumber(raw).e164.isNotEmpty())
+            assertTrue(senderKey(raw).isNotEmpty())
+        }
     }
 }
