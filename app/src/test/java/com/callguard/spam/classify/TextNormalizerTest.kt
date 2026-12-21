@@ -1,6 +1,8 @@
 package com.callguard.spam.classify
 
+import com.callguard.FuzzInputs
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Test
 
 class TextNormalizerTest {
@@ -36,5 +38,14 @@ class TextNormalizerTest {
     @Test
     fun foldsCompatibilityCharactersBeforeMatching() {
         assertEquals("otp", TextNormalizer.normalize("ＯＴＰ").folded)
+    }
+
+    @Test(timeout = 10_000)
+    fun normalizeNeverThrowsAndMaskHasNoAsciiDigits() {
+        for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
+            val n = TextNormalizer.normalize(raw)
+            assertFalse(n.masked.any { it in '0'..'9' })
+            n.urlHosts.forEach { assertEquals(it, it.lowercase()) }
+        }
     }
 }

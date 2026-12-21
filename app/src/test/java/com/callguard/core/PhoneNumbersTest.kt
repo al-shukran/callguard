@@ -1,7 +1,9 @@
 package com.callguard.core
 
+import com.callguard.FuzzInputs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneNumbersTest {
@@ -110,5 +112,18 @@ class PhoneNumbersTest {
     fun formatReturnsE164ForOtherNumbers() {
         assertEquals("+14155552671", PhoneNumbers.format(PhoneNumber("+14155552671")))
         assertEquals("VM-HDFCBK", PhoneNumbers.format(PhoneNumber("VM-HDFCBK")))
+    }
+
+    @Test(timeout = 10_000)
+    fun normalizeAndFormatNeverThrowOnMalformedInput() {
+        for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
+            for (region in listOf("IN", "US")) {
+                val n = PhoneNumbers.normalize(raw, region)
+                if (n != null) {
+                    assertTrue(n.e164.isNotEmpty())
+                    PhoneNumbers.format(n)
+                }
+            }
+        }
     }
 }
