@@ -30,7 +30,7 @@ If a new test finds a bug in source code, do this:
 
 1. Do not fix the source code.
 2. Keep the failing test out of your PR. Do not mark it ignored.
-3. Open an issue. Paste the failing test code and its output into the issue.
+3. Open an issue. Paste the failing test code and its output into the issue. If the bug is a security problem, report it privately instead, as [Privacy and security](#privacy-and-security) says.
 
 The CI job `Scope` rejects a PR that breaks these rules.
 
@@ -40,7 +40,7 @@ The CI job `Scope` rejects a PR that breaks these rules.
 - Do the work the issue asks for, and nothing more.
 - Do ask on the issue when the task is unclear, or when it needs a path you may not change.
 - Do not start work without an issue.
-- Do not fix problems you find outside the issue. List them in the PR body.
+- Do not fix problems you find outside the issue. Open a new issue for each one. Report a security problem privately instead.
 
 The task issue form sets Allowed paths to the two test paths by default. Source code changes are for the maintainer. Other contributors change source code only when the maintainer names the source path in the issue.
 
@@ -69,16 +69,17 @@ Do not change these paths. The only exception is an issue that names the exact p
 
 Do not add a dependency. Do not change a version in `gradle/libs.versions.toml`. Do either one only when the issue says so.
 
-## Privacy
+## Privacy and security
 
 - Never commit a real phone number, SMS text, contact, or call log entry. Never commit data made from them.
 - Use synthetic data. Phone numbers follow the `+91 98765 0xxxx` pattern, for example `+919876501234`.
 - Use made-up names.
 - Never commit a secret. This includes keys, tokens, passwords, keystores, and `local.properties`.
+- Report a security problem privately, with **Report a vulnerability** on the Security tab of the repository. Never put it in a PR body or a public issue.
 
 ## Verification before you open a PR
 
-Run each command from the repository root. Each one must pass.
+Run the commands that your change affects, from the repository root. Each one that you run must pass. CI runs the rest.
 
 ```bash
 ./gradlew ktlintFormat
@@ -122,7 +123,7 @@ The PR template in `.github/pull_request_template.md` has the headings. The body
 1. What changed. Describe the change for a user of the app. If no user sees it, describe it for a maintainer.
 2. How it was verified. List each command you ran, its result, and the test counts (tests, failures, errors, skipped).
 3. What was not verified. Name each check you did not run, and say why.
-4. Out-of-scope findings. List each problem you saw and did not fix. Write "None" if there are none.
+4. Out-of-scope findings. Link the issue for each problem you saw and did not fix. Write "None" if there are none. Never describe a security problem here.
 
 ## Commits
 
@@ -140,7 +141,7 @@ Check each box before you ask for review.
 - [ ] Only allowed paths changed.
 - [ ] No off-limits path changed.
 - [ ] Each behaviour change has a test. Each bug fix has a test that failed before the fix.
-- [ ] The verification commands passed on your machine. Or the PR body names each one that did not run.
+- [ ] The verification commands that your change affects passed on your machine. The PR body names each one that did not run.
 - [ ] Docs changed with the code. See [CONTRIBUTING.md](CONTRIBUTING.md).
 - [ ] No real personal data appears in any file, commit, or PR text.
 - [ ] Every commit has a `Signed-off-by:` line.
