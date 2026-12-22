@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- App Bridge treats a WhatsApp notification as a call only when WhatsApp marks it as one (call category, or Answer and Decline actions). Message text no longer makes a call, and a group chat never shows a caller card or writes a call log entry.
 - The release notes come from the version's section of CHANGELOG.md, and a release stops when that section has no entries. The release build reads no Gradle cache, and CI fails when release.yml loses a release gate (#47).
 
 ## [0.3.0] - 2026-12-20

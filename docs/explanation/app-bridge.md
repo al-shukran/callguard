@@ -36,7 +36,9 @@ Each step has a reason:
 - The log entry is written before the card decision, so an app call with no resolvable name is still recorded. The card is the noisy part, so it is the part that gets suppressed.
 - Deduplication and learning both run on the worker thread, and the map that tracks handled keys is touched only there, which keeps it safe without a lock.
 
-A call is recognized by any of three signals: the notification category is `call`, a line reads `Incoming voice call` or `Incoming video call`, or the notification carries an action titled answer, accept, decline, reject, or hang up. The parser reads three because the fields WhatsApp fills in vary with the Android version and the call type.
+A call is recognized by either of two signals that WhatsApp sets itself: the notification category is `call`, or the notification carries an action titled answer, accept, decline, reject, or hang up. The text fields never make a notification a call, because a message's text, and in a group its subject, are written by other people. Once a notification is a call, its text decides between VIDEO CALL and CALL on the card. The title is not read for that, because it can hold the caller's profile name.
+
+A group chat is never treated as a call. Its title is the group subject, which any member can set, so a number in it does not name a caller.
 
 ## Why the bridge only reads
 
@@ -51,7 +53,8 @@ That restriction is the reason the feature is safe to offer with a listener at a
 - Any app other than WhatsApp and WhatsApp Business. The package check is exact, and the parser is written against WhatsApp's wording.
 - An app that only has WhatsApp's package name. Where WhatsApp is not installed, any app can be installed under its package name. `isGenuineBridgeApp` reads the installed package's signing certificates and accepts only WhatsApp's own (`BRIDGE_SIGNING_CERTS`), so the listener ignores every notification from such an app. The manifest lists both packages under `<queries>`, so the check can see them.
 - Anything after notification access is revoked. The service stops receiving posts and the NOTIFICATION ACCESS row on the Guard tab flips to not granted, with no other warning.
-- Calls the parser does not recognize. A WhatsApp wording change that removes the call line and the call actions would make a call look like a message.
+- Calls the parser does not recognize. A WhatsApp call notification without the `call` category and without English call actions looks like a message.
+- Group calls. A group notification shows no card and writes no call log entry.
 
 The bridge also cannot verify what it reads. A notification is text from another app, and the name in it is treated as a name, not as proof of identity.
 

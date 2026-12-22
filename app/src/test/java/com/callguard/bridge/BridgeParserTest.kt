@@ -10,35 +10,25 @@ import org.junit.Test
 
 class BridgeParserTest {
     @Test
-    fun incomingVoiceCallLineIsACall() {
-        assertTrue(BridgeParser.isCall(null, listOf("Incoming voice call")))
+    fun callLineSaysVoiceOrVideo() {
         assertFalse(BridgeParser.isVideoCall(listOf("Incoming voice call")))
-    }
-
-    @Test
-    fun incomingVideoCallLineIsAVideoCall() {
-        assertTrue(BridgeParser.isCall(null, listOf("Incoming video call")))
         assertTrue(BridgeParser.isVideoCall(listOf("Incoming video call")))
     }
 
     @Test
-    fun callCategoryIsACallEvenWithoutText() {
-        assertTrue(BridgeParser.isCall(BridgeParser.CATEGORY_CALL, listOf(null, "")))
+    fun callCategoryIsACall() {
+        assertTrue(BridgeParser.isCall(BridgeParser.CATEGORY_CALL, emptyList()))
     }
 
     @Test
     fun callStyleActionsMarkACall() {
-        assertTrue(BridgeParser.isCall(null, listOf("+91 98200 11223"), listOf("Decline", "Answer")))
+        assertTrue(BridgeParser.isCall(null, listOf("Decline", "Answer")))
     }
 
     @Test
-    fun ordinaryMessageIsNotACall() {
-        assertFalse(BridgeParser.isCall(null, listOf("+91 98200 11223", "Are you free for lunch?"), listOf("Reply", "Mark as read")))
-    }
-
-    @Test
-    fun missedCallIsNotAnIncomingCall() {
-        assertFalse(BridgeParser.isCall(null, listOf("Missed voice call")))
+    fun messageActionsAreNotACall() {
+        assertFalse(BridgeParser.isCall("msg", listOf("Reply", "Mark as read")))
+        assertFalse(BridgeParser.isCall(null, listOf("Call back", "Message")))
     }
 
     @Test
@@ -83,7 +73,7 @@ class BridgeParserTest {
     fun parsersNeverThrowOnMalformedInput() {
         for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
             BridgeParser.numberIn(raw)
-            BridgeParser.isCall(null, listOf(raw), listOf(raw))
+            BridgeParser.isCall(raw, listOf(raw))
             BridgeParser.isVideoCall(listOf(raw, null))
             BridgeParser.profileName(raw)?.let { name ->
                 assertTrue(name.length <= 40)

@@ -36,17 +36,16 @@ object BridgeParser {
      */
     private const val MAX_FIELD_LENGTH = 200
 
-    /** A call category, an "Incoming voice/video call" line, or a call-style action such as Answer or Decline. */
+    /**
+     * A call category or a call-style action such as Answer or Decline. WhatsApp sets both; the text fields are never
+     * read here, because a sender writes what a message says.
+     */
     fun isCall(
         category: String?,
-        lines: List<String?>,
-        actionTitles: List<String?> = emptyList(),
-    ): Boolean =
-        category == CATEGORY_CALL ||
-            lines.any { it != null && CALL_LINE.containsMatchIn(it) } ||
-            actionTitles.any { it != null && CALL_ACTION.containsMatchIn(it) }
+        actionTitles: List<String?>,
+    ): Boolean = category == CATEGORY_CALL || actionTitles.any { it != null && CALL_ACTION.containsMatchIn(it) }
 
-    /** True when the call line says "video". */
+    /** True when the call line says "video". Pass only the text of a notification that [isCall] accepted. */
     fun isVideoCall(lines: List<String?>): Boolean =
         lines.any {
             CALL_LINE

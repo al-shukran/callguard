@@ -67,7 +67,7 @@ class AppBridgeListener : NotificationListenerService() {
             if (learnNames && number != null) {
                 note.profileName()?.let { learnName(graph, number, note.pkg, it, note.postTime) }
             }
-            if (number == null || !BridgeParser.isCall(note.category, note.allLines(), note.actionTitles)) return
+            if (number == null || note.isGroupChat || !BridgeParser.isCall(note.category, note.actionTitles)) return
             if (isRepeat(note.key, SystemClock.elapsedRealtime())) return
 
             val result = graph.resolve(number.e164) ?: return
@@ -120,10 +120,10 @@ class AppBridgeListener : NotificationListenerService() {
         return false
     }
 
-    /** "WhatsApp VIDEO CALL" style caption for the card. */
+    /** "WhatsApp VIDEO CALL" style caption for the card. Not read from the title: it can hold a profile name. */
     private fun subtitleFor(note: Note): String {
         val app = APP_LABELS[note.pkg] ?: note.pkg.substringAfterLast('.')
-        val kind = if (BridgeParser.isVideoCall(note.allLines())) "VIDEO CALL" else "CALL"
+        val kind = if (BridgeParser.isVideoCall(listOf(note.text, note.bigText))) "VIDEO CALL" else "CALL"
         return "$app $kind"
     }
 
@@ -166,7 +166,8 @@ internal class Note(
     val actionTitles: List<String?>,
     val isGroup: Boolean = false,
 ) {
-    fun allLines(): List<String?> = listOf(title, text, bigText, subText, conversationTitle)
+    /** A group's title is its subject, which any member can set, so a group chat never names a caller. */
+    val isGroupChat: Boolean get() = isGroup || conversationTitle != null
 
     /**
      * The sender's "~ Name" profile name, read from the title only. WhatsApp writes the title, and the learned name is
@@ -174,5 +175,5 @@ internal class Note(
      * that starts with "~ Bank" never names its sender. A group's title is its subject, which a member wrote, so a
      * group notification names nobody.
      */
-    fun profileName(): String? = if (isGroup || conversationTitle != null) null else BridgeParser.profileName(title)
+    fun profileName(): String? = if (isGroupChat) null else BridgeParser.profileName(title)
 }
