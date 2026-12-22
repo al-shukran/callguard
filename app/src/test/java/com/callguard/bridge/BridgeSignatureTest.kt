@@ -2,6 +2,9 @@ package com.callguard.bridge
 
 import android.app.Notification
 import android.content.Context
+import android.content.pm.PackageInfo
+import android.content.pm.Signature
+import android.content.pm.SigningInfo
 import android.os.Process
 import android.service.notification.StatusBarNotification
 import androidx.test.core.app.ApplicationProvider
@@ -19,7 +22,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadow.api.Shadow
+import java.security.MessageDigest
 
 /** The App Bridge trusts an app by its signing certificate, not by its package name (#64). */
 @RunWith(RobolectricTestRunner::class)
@@ -85,6 +91,47 @@ class BridgeSignatureTest {
         assertNull(impostor.lookup(caller, LookupContext()))
         assertEquals("SBI Bank", genuine.lookup(caller, LookupContext()))
     }
+
+    @Test
+    fun graphDoesNotShowAProfileNameFromAnImpostorWhileTheBridgeIsOn() {
+        installSigned(context, "com.whatsapp", OTHER_CERT)
+        graph.repos.cache.put(CacheEntry(caller.e164, "SBI Bank", APP_ORIGIN_PREFIX + "com.whatsapp", 1L))
+
+        assertNull(graph.resolve(caller.e164)?.name)
+    }
+
+    @Test
+    fun packageWithAnUntrustedSecondSignerIsNotGenuine() {
+        installSignedByBoth(context, "com.whatsapp", TEST_CERT, OTHER_CERT)
+
+        assertFalse(isGenuineBridgeApp(pm, "com.whatsapp", mapOf("com.whatsapp" to setOf(sha256Hex(TEST_CERT)))))
+    }
+
+    @Test
+    fun packageWhoseSignersAreAllTrustedIsGenuine() {
+        installSignedByBoth(context, "com.whatsapp", TEST_CERT, OTHER_CERT)
+        val trusted = setOf(sha256Hex(TEST_CERT), sha256Hex(OTHER_CERT))
+
+        assertTrue(isGenuineBridgeApp(pm, "com.whatsapp", mapOf("com.whatsapp" to trusted)))
+    }
+
+    private fun installSignedByBoth(
+        context: Context,
+        pkg: String,
+        first: ByteArray,
+        second: ByteArray,
+    ) {
+        val signing = Shadow.newInstanceOf(SigningInfo::class.java)
+        shadowOf(signing).setSignatures(arrayOf(Signature(first), Signature(second)))
+        val info =
+            PackageInfo().apply {
+                packageName = pkg
+                signingInfo = signing
+            }
+        shadowOf(context.packageManager).installPackage(info)
+    }
+
+    private fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
 
     private fun awaitMarker() {
         val deadline = System.currentTimeMillis() + 10_000
