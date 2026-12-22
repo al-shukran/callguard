@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- App Bridge treats a WhatsApp notification as a call only when WhatsApp marks it as one (call category, CallStyle template, or Answer and Decline actions). Message text no longer makes a call, and a group chat or group call never shows a caller card or writes a call log entry. A number inside a "~" profile name is never read as the caller's number.
 - Another app can no longer open a screen through Jetpack Navigation launch extras, so the incoming-call screen opens only from CallGuard's own caller ID card.
 - The release notes come from the version's section of CHANGELOG.md, and a release stops when that section has no entries. The release build reads no Gradle cache, and CI fails when release.yml loses a release gate (#47).
 
