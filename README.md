@@ -4,6 +4,14 @@ CallGuard shows who is calling, names the source of that name, and holds back th
 
 [![CI](https://github.com/heyaibi/callguard/actions/workflows/ci.yml/badge.svg)](https://github.com/heyaibi/callguard/actions/workflows/ci.yml)
 
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/1-incoming-dark.png"><img src="docs/images/readme/1-incoming-light.png" width="260" alt="Step 1: an incoming call shown as Priya Sharma, labelled Saved contact, with Block, Silence and Allow buttons"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/2-spam-dark.png"><img src="docs/images/readme/2-spam-light.png" width="260" alt="Step 2: an incoming call from an unknown caller flagged Likely Spam, score 87"></picture>
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/3-guard-dark.png"><img src="docs/images/readme/3-guard-light.png" width="260" alt="Step 3: the Guard screen showing protection on and 4 identified, 2 silenced, 1 blocked today"></picture>
+</p>
+
+<p align="center">A call arrives with a name and the source of that name. Spam is flagged. The Guard screen counts what was held back. Names and numbers are demo data.</p>
+
 ## What it does
 
 - Resolves a caller's name from the carrier's CNAP (Calling Name Presentation) signal, then from your phonebook, then from names CallGuard has learned on this phone, and labels each name with the source that produced it.
