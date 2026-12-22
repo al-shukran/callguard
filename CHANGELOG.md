@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- A link in a message draws in the same order as the address it opens: bidi override and isolate characters are removed from the text, and each link is drawn left to right. The link row under a message wraps a long host instead of cutting it, and a user part before "@" in a link is not shown, so the bubble and the row name the host the link opens.
 - The release notes come from the version's section of CHANGELOG.md, and a release stops when that section has no entries. The release build reads no Gradle cache, and CI fails when release.yml loses a release gate (#47).
 
 ## [0.3.0] - 2026-12-20

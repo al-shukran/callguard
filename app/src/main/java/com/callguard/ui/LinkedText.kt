@@ -28,17 +28,20 @@ import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.callguard.ui.theme.MonoFont
 
+private const val LEFT_TO_RIGHT_ISOLATE = '\u2066'
+private const val POP_DIRECTIONAL_ISOLATE = '\u2069'
 private val ROW_TEXT = TextStyle(fontFamily = MonoFont, fontSize = 12.sp, lineHeight = 16.sp)
 
 /**
  * The text with every link from [findLinks] clickable, underlined and drawn in [linkColor]. A long link shows
- * shortened (see [shortenLink]). A link opens its full address when tapped, in the browser.
+ * shortened (see [shortenLink]). A link opens its full address when tapped, in the browser. Bidi overrides are removed
+ * from the text (see [withoutBidiOverrides]), and each link is drawn as a left-to-right isolate (U+2066 to U+2069), so
+ * the text around a link cannot change the order in which the link draws.
  */
 fun linkified(
     text: String,
@@ -46,21 +49,25 @@ fun linkified(
 ): AnnotatedString =
     buildAnnotatedString {
         val style = TextLinkStyles(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline))
+        val clean = withoutBidiOverrides(text)
         var at = 0
-        for (link in findLinks(text)) {
-            append(text.substring(at, link.start))
-            withLink(LinkAnnotation.Url(link.url, style)) { append(shortenLink(text.substring(link.start, link.end))) }
+        for (link in findLinks(clean)) {
+            append(clean.substring(at, link.start))
+            append(LEFT_TO_RIGHT_ISOLATE)
+            withLink(LinkAnnotation.Url(link.url, style)) { append(shortenLink(clean.substring(link.start, link.end))) }
+            append(POP_DIRECTIONAL_ISOLATE)
             at = link.end
         }
-        append(text.substring(at))
+        append(clean.substring(at))
     }
 
-/** The address of the first link in [text], or null. */
-fun firstLinkUrl(text: String): String? = findLinks(text).firstOrNull()?.url
+/** The address of the first link in [text], or null. It is the address of the first link [linkified] draws. */
+fun firstLinkUrl(text: String): String? = findLinks(withoutBidiOverrides(text)).firstOrNull()?.url
 
 /**
- * Slim row under a message with a link: an accent bar, a link icon and the address in [muted]. Tapping it opens
- * the full [url] in the browser.
+ * Slim row under a message with a link: an accent bar, a link icon and the address in [muted]. A long host wraps to a
+ * second line instead of being cut, so the row always names the whole host. Tapping it opens the full [url] in the
+ * browser.
  */
 @Composable
 fun LinkRow(
@@ -88,8 +95,6 @@ fun LinkRow(
             text = shortenLink(url.replace(Regex("^https?://", RegexOption.IGNORE_CASE), "")),
             style = ROW_TEXT,
             color = muted,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 4.dp),
         )
     }
