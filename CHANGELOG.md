@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- On Android 10 to 13 with CallGuard as the dialer, Do Not Disturb no longer silences every call. In Priority mode, calls the Do Not Disturb policy allows ring (anyone, contacts or starred contacts, and repeat callers). An emergency call, or a call within 2 hours after an outgoing emergency call, rings in every mode. A call that Do Not Disturb silences shows as silenced on the call screen.
+
 ### Security
 
 - Another app can no longer open a screen through Jetpack Navigation launch extras, so the incoming-call screen opens only from CallGuard's own caller ID card.

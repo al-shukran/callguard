@@ -17,7 +17,8 @@ data class RingingPresentation(
  * The notification of a ringing call. Pure: the caller reads the platform state and passes it in. Returns null when the
  * call is not ringing, because its notification is cancelled instead.
  *
- * - Screening silenced the call: the silenced channel, no full-screen intent. It never pops up or takes the screen.
+ * - Screening or Do Not Disturb silenced the call: the silenced channel, no full-screen intent. It never pops up or
+ *   takes the screen.
  * - A CallGuard screen is in front and the screen is on: the quiet channel. The call stays in the shade, and nothing
  *   pops up over the screen that already shows it.
  * - Otherwise: the high-importance channel. It pops up as a heads-up over other apps. The full-screen intent opens the

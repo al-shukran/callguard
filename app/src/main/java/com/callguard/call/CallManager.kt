@@ -119,11 +119,13 @@ object CallManager {
                     verdict == ScreeningDecision.SILENCE ||
                         details.extras?.getBoolean(Call.EXTRA_SILENT_RINGING_REQUESTED) == true,
             )
+        entry.emergency = details.hasProperty(Call.Details.PROPERTY_EMERGENCY_CALLBACK_MODE)
         entry.phase = phaseFor(call.state)
         if (entry.phase == CallPhase.ACTIVE) entry.connectTime = connectTimeOf(details, now)
         tracked += entry
         call.registerCallback(callback)
         resolve(entry)
+        if (direction == Direction.INCOMING && Build.VERSION.SDK_INT < PLATFORM_DND_SIGNAL_SDK) checkDnd(entry, now)
         val context = appContext
         if (context != null && direction == Direction.OUTGOING) {
             val networkEmergency = details.hasProperty(Call.Details.PROPERTY_NETWORK_IDENTIFIED_EMERGENCY_CALL)
@@ -241,16 +243,66 @@ object CallManager {
 
     private fun find(id: Long): TrackedCall? = tracked.firstOrNull { it.id == id }
 
-    /** Publishes a snapshot of every tracked call, then updates the notifications and the ringer. */
+    /**
+     * Publishes a snapshot of every tracked call, then updates the notifications and the ringer. A ringing call that Do
+     * Not Disturb holds back shows as silenced.
+     */
     private fun publish() {
+        val context = appContext
+        tracked.forEach {
+            it.silencedByDnd = context != null && it.direction == Direction.INCOMING && it.phase == CallPhase.RINGING &&
+                dndSilences(it, context)
+        }
         val states = tracked.map { it.snapshot(audio) }
         _calls.value = states
-        appContext?.let { context ->
+        if (context != null) {
             val screenOn = isScreenOn(context)
             states.forEach { CallNotifier.show(context, it, uiVisible, screenOn) }
             syncInProgress(context)
         }
         syncRinger()
+    }
+
+    /** Whether Do Not Disturb holds back the ring of [entry], a ringing incoming call. */
+    private fun dndSilences(
+        entry: TrackedCall,
+        context: Context,
+    ): Boolean =
+        dndSuppresses(
+            platformSaysSuppressed =
+                entry.call.details.extras
+                    ?.getBoolean(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB) == true,
+            sdkInt = Build.VERSION.SDK_INT,
+            interruptionFilter =
+                context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter
+                    ?: NotificationManager.INTERRUPTION_FILTER_ALL,
+            emergency = entry.emergency,
+            priorityAllows = entry.priorityAllows,
+        )
+
+    /**
+     * Before API 34, finds out off the main thread whether [entry] rings through Do Not Disturb: an emergency call
+     * ([EmergencyCalls.mustRing]) or a caller the priority policy lets through. Then publishes again.
+     */
+    private fun checkDnd(
+        entry: TrackedCall,
+        now: Long,
+    ) {
+        val context = appContext ?: return
+        scope.launch {
+            val (emergency, allows) =
+                withContext(Dispatchers.IO) {
+                    val inCallbackMode = entry.emergency
+                    val emergency = runCatching { EmergencyCalls.mustRing(context, entry.raw, inCallbackMode, now) }
+                    val allows = runCatching { priorityPolicyAllows(context, entry.key, now) }
+                    emergency.getOrDefault(true) to allows.getOrDefault(false)
+                }
+            if (tracked.any { it === entry }) {
+                entry.emergency = emergency
+                entry.priorityAllows = allows
+                publish()
+            }
+        }
     }
 
     /** Whether the screen is on. With it off, a ringing call relies on the full-screen intent. */
@@ -290,18 +342,8 @@ object CallManager {
             CallRinger.stop()
             return
         }
-        val dnd =
-            dndSuppresses(
-                platformSaysSuppressed =
-                    audible.call.details.extras
-                        ?.getBoolean(Call.EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB) == true,
-                sdkInt = Build.VERSION.SDK_INT,
-                interruptionFilter =
-                    context.getSystemService(NotificationManager::class.java)?.currentInterruptionFilter
-                        ?: NotificationManager.INTERRUPTION_FILTER_ALL,
-            )
         val ringerMode = context.getSystemService(AudioManager::class.java)?.ringerMode ?: AudioManager.RINGER_MODE_NORMAL
-        val plan = ringPlan(silenced = false, dndSuppressed = dnd, ringerMode = ringerMode)
+        val plan = ringPlan(silenced = false, dndSuppressed = audible.silencedByDnd, ringerMode = ringerMode)
         if (plan.any) CallRinger.start(context, plan) else CallRinger.stop()
     }
 
@@ -362,6 +404,15 @@ private class TrackedCall(
     var connectTime: Long? = null
     var identity: Identity? = null
 
+    /** An emergency call, which rings through Do Not Disturb: callback mode, then [EmergencyCalls.mustRing]. */
+    var emergency: Boolean = false
+
+    /** Before API 34: the Do Not Disturb priority policy lets this caller through. */
+    var priorityAllows: Boolean = false
+
+    /** Do Not Disturb holds back the ring, as [CallManager] last worked it out. */
+    var silencedByDnd: Boolean = false
+
     fun snapshot(audio: CallAudioState?): CallState {
         val known = identity
         val hidden = key == ScreeningVerdicts.PRIVATE_KEY
@@ -378,7 +429,7 @@ private class TrackedCall(
             spamScore = known?.spamScore ?: 0,
             phase = phase,
             connectTime = connectTime,
-            silenced = silencedByScreening,
+            silenced = silencedByScreening || silencedByDnd,
             muted = audio?.isMuted == true,
             route = audioRouteFor(audio?.route ?: CallAudioState.ROUTE_EARPIECE),
             canHold = call.details.can(Call.Details.CAPABILITY_HOLD),
