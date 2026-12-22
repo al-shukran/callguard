@@ -14,11 +14,11 @@ Closes #
 
 ## Not verified
 
-<!-- Name each check you did not run, and say why. Write "None" only if you ran every check in AGENTS.md. -->
+<!-- Name each check you did not run, and say why. Write "None" only if you ran every check your change affects. -->
 
 ## Out-of-scope findings
 
-<!-- List each problem you saw and did not fix. Write "None" if there are none. -->
+<!-- Link the issue for each problem you saw and did not fix. Write "None" if there are none. Never describe a security problem here. -->
 
 ## Scope
 
