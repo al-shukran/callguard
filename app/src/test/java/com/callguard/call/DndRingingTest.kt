@@ -17,6 +17,8 @@ import android.telecom.Call
 import android.telecom.CallAudioState
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
+import com.callguard.screening.ScreeningDecision
+import com.callguard.screening.ScreeningVerdicts
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -39,6 +41,7 @@ private const val STRANGER = "+919876501203"
 private object FakeData {
     val contacts = mutableMapOf<String, Boolean>()
     val recentIncoming = mutableListOf<Pair<String, Long>>()
+    val recentBlocked = mutableListOf<Pair<String, Long>>()
 
     @Volatile var callLogRead = false
 }
@@ -102,8 +105,11 @@ class FakeCallLog : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor {
-        val cursor = MatrixCursor(arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE))
-        FakeData.recentIncoming.forEach { (number, date) -> cursor.addRow(arrayOf<Any>(number, date)) }
+        val cursor = MatrixCursor(arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DATE, CallLog.Calls.TYPE))
+        val missed = CallLog.Calls.MISSED_TYPE
+        val blocked = CallLog.Calls.BLOCKED_TYPE
+        FakeData.recentIncoming.forEach { (number, date) -> cursor.addRow(arrayOf<Any>(number, date, missed)) }
+        FakeData.recentBlocked.forEach { (number, date) -> cursor.addRow(arrayOf<Any>(number, date, blocked)) }
         FakeData.callLogRead = true
         return cursor
     }
@@ -147,6 +153,7 @@ class DndRingingTest {
     fun setUp() {
         FakeData.contacts.clear()
         FakeData.recentIncoming.clear()
+        FakeData.recentBlocked.clear()
         FakeData.callLogRead = false
         FakeData.contacts[STARRED] = true
         FakeData.contacts[PLAIN_CONTACT] = false
@@ -172,9 +179,13 @@ class DndRingingTest {
         filter: Int,
         categories: Int = NotificationManager.Policy.PRIORITY_CATEGORY_CALLS,
         senders: Int = NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+        inEffect: NotificationManager.Policy? = null,
     ) {
         val messages = NotificationManager.Policy.PRIORITY_SENDERS_ANY
-        nm.notificationPolicy = NotificationManager.Policy(categories, senders, messages)
+        val default = NotificationManager.Policy(categories, senders, messages)
+        nm.notificationPolicy = default
+        // With no schedule active, the policy in effect is the default one.
+        shadowOf(nm).setConsolidatedNotificationPolicy(inEffect ?: default)
         nm.setInterruptionFilter(filter)
     }
 
@@ -320,6 +331,74 @@ class DndRingingTest {
         nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
         CallManager.onAudioChanged(CallAudioState(false, CallAudioState.ROUTE_EARPIECE, CallAudioState.ROUTE_EARPIECE))
         assertTrue(vibrating())
+    }
+
+    @Test
+    fun anActiveSchedulesOwnSettingsDecideNotTheDefaultOnes() {
+        val noCalls = NotificationManager.Policy(0, 0, 0)
+        dnd(NotificationManager.INTERRUPTION_FILTER_PRIORITY, inEffect = noCalls)
+
+        ring(STARRED)
+        settleCheck()
+
+        assertFalse(vibrating())
+        assertTrue(shownSilenced())
+    }
+
+    @Test
+    fun aStarredContactRingsWhenAnActiveScheduleAllowsStarredCallers() {
+        val starredCalls =
+            NotificationManager.Policy(
+                NotificationManager.Policy.PRIORITY_CATEGORY_CALLS,
+                NotificationManager.Policy.PRIORITY_SENDERS_STARRED,
+                0,
+            )
+        dnd(NotificationManager.INTERRUPTION_FILTER_PRIORITY, categories = 0, inEffect = starredCalls)
+
+        ring(STARRED)
+        settle { vibrating() }
+
+        assertTrue(vibrating())
+        assertFalse(shownSilenced())
+    }
+
+    @Test
+    fun onApi29TheDefaultSettingsDecide() {
+        sdk(29)
+        dnd(NotificationManager.INTERRUPTION_FILTER_PRIORITY, inEffect = NotificationManager.Policy(0, 0, 0))
+
+        ring(STARRED)
+        settle { vibrating() }
+
+        assertTrue(vibrating())
+    }
+
+    @Test
+    fun aBlockedCallDoesNotMakeTheNextCallARepeatCaller() {
+        FakeData.recentBlocked += STRANGER to System.currentTimeMillis() - 5 * 60_000L
+        dnd(
+            NotificationManager.INTERRUPTION_FILTER_PRIORITY,
+            categories = NotificationManager.Policy.PRIORITY_CATEGORY_REPEAT_CALLERS,
+        )
+
+        ring(STRANGER)
+        settleCheck()
+
+        assertFalse(vibrating())
+        assertTrue(shownSilenced())
+    }
+
+    @Test
+    fun aStarredContactThatScreeningSilencedStaysQuietInPriorityMode() {
+        val now = System.currentTimeMillis()
+        ScreeningVerdicts.record(ScreeningVerdicts.keyFor(STARRED), ScreeningDecision.SILENCE, now = now)
+        dnd(NotificationManager.INTERRUPTION_FILTER_PRIORITY)
+
+        ring(STARRED)
+        settleCheck()
+
+        assertFalse(vibrating())
+        assertTrue(shownSilenced())
     }
 
     @Test
