@@ -19,7 +19,7 @@ That constraint alone rules out an order built on accuracy. The most accurate so
 | 3 | Google Contacts | device | Contacts whose raw contact belongs to a `com.google` account | Off unless `googleContacts` is on |
 | 4 | Operator Service | network | A name from the operator's own API or USSD | Unavailable; `isAvailable()` returns `false` |
 | 5 | App Profile | learned | A name read from a messaging app's profile text | On; reads only entries the bridge learned |
-| 6 | On-device cache | learned | A name learned from a past text | On |
+| 6 | On-device cache | learned | A name stored on this phone with origin `sms` | On; no release build writes an `sms` name yet, so it returns no name |
 | 7 | Bundled database | bundled | Published business and spam numbers | On, version 1 |
 | 8 | Online lookup | online | A remote name service | Off unless `onlineLookup` is on; returns no name because there is no endpoint |
 
@@ -45,11 +45,11 @@ Google Contacts sits at rank 3, behind the local phonebook and ahead of every le
 
 ## Why learned names come after the address book
 
-A learned name is the app's own memory, and it is only as good as what the app happened to see. The cache keeps the name from a previous text, so it answers instantly for a repeat caller and cannot answer at all for a stranger.
+A learned name is the app's own memory, and it is only as good as what the app happened to see. The cache keeps names stored on the phone, so it answers instantly for a repeat caller and cannot answer at all for a stranger.
 
 Two sources read that cache, and the split matters:
 
-- `CacheSource` reads the entry only when its origin is not `app:` and not `call`, so a name is used at rank 6 only if a text produced it. A carrier (CNAP) name is not stored, and a `call` entry that version 0.2.0 or earlier stored is never read.
+- `CacheSource` reads an entry whose origin is not `app:` and not `call`. That origin is `sms`, which no release build writes yet, so rank 6 returns no name in release. A carrier (CNAP) name is not stored, and a `call` entry that version 0.2.0 or earlier stored is never read.
 - `AppProfileSource` reads the entry only when its origin is `app:<package>`, and only while `bridgeApps[<package>]` is true.
 
 Turning off WhatsApp under APP BRIDGE therefore stops a name learned from WhatsApp from being used, without deleting the entry. Turning it back on restores the name. That behavior is the reason the two readers exist rather than one cache lookup with a filter.

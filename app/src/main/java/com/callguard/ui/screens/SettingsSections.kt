@@ -243,7 +243,7 @@ fun SettingsSections(
             CfgSourceRow(index = 5, title = "APP PROFILE", detail = "LEARNED FROM BRIDGED APPS · READY") {
                 CfgDragHandle()
             }
-            CfgSourceRow(index = 6, title = "CACHE", detail = "LEARNED FROM CALLS & TEXTS · READY") {
+            CfgSourceRow(index = 6, title = "CACHE", detail = "STORED ON THIS PHONE · READY") {
                 CfgDragHandle()
             }
             CfgSourceRow(index = 7, title = "BUNDLED DB v${graph.bundled.version}", detail = "OFFLINE · READY") {
@@ -345,7 +345,7 @@ fun SettingsSections(
         CfgSection("DATA") {
             Spacer(Modifier.height(16.dp))
             CfgActionPill(
-                label = "EXPORT LISTS & SETTINGS",
+                label = "EXPORT ALL DATA, INCLUDING TEXTS",
                 fill = CgColors.Surface,
                 edge = CgColors.Surface,
                 textColor = CgColors.White,
