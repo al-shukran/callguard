@@ -86,6 +86,8 @@ With the dialer role held, `CallGuardInCallService` receives every call, contact
 
 `CallManager` is an object rather than an injected class, because the service, the activity, and the notification actions all need the same state and none of them can pass a reference to the others. Changes happen on the main thread. Identity and spam lookup runs on a background scope and reports back on the main thread.
 
+`CallRinger` replaces the system ringer, so `CallManager` applies Do Not Disturb itself. From API 34 the platform's per-call flag (`EXTRA_IS_SUPPRESSED_BY_DO_NOT_DISTURB`) decides. Before API 34, a background check reads the Do Not Disturb policy, which needs no permission. In Priority mode a call rings when the policy lets the caller through: anyone, contacts or starred contacts, as the calls setting says, and repeat callers within 15 minutes, by the phonebook and the call log. In Alarms only and Total silence modes, no call rings. An emergency call (`EmergencyCalls.mustRing`) rings in every mode. A call that Do Not Disturb holds back stays on the call screen and in its notification, marked as silenced.
+
 When Telecom removes a call, `CallManager` peeks the verdict. A call with a verdict was already logged by screening, so it is skipped and the verdict is forgotten. Anything else goes through `logUnscreened`, which writes `OUTGOING`, `ALLOWED`, or `MISSED`, decided from the direction and whether the call ever connected.
 
 If the foreground service start is refused, the in-progress call falls back to a plain notification. A ringing call over another app raises a heads-up rather than the in-call screen, and a placed call opens the screen directly.
