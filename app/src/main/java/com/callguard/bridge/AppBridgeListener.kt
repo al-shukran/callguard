@@ -67,7 +67,8 @@ class AppBridgeListener : NotificationListenerService() {
             if (learnNames && number != null) {
                 note.profileName()?.let { learnName(graph, number, note.pkg, it, note.postTime) }
             }
-            if (number == null || note.isGroupChat || !BridgeParser.isCall(note.category, note.actionTitles)) return
+            if (number == null || note.isGroupChat) return
+            if (!BridgeParser.isCall(note.category, note.template, note.actionTitles)) return
             if (isRepeat(note.key, SystemClock.elapsedRealtime())) return
 
             val result = graph.resolve(number.e164) ?: return
@@ -92,8 +93,11 @@ class AppBridgeListener : NotificationListenerService() {
 
     private fun graph(): AppGraph = CallGuardApp.graph(applicationContext)
 
-    /** The number in the title. The text is searched only when the title is blank, so a saved name is never second-guessed. */
-    private fun numberOf(note: Note): PhoneNumber? = BridgeParser.numberIn(note.title) ?: if (note.title == null) BridgeParser.numberIn(note.text) else null
+    /**
+     * The number in the title, before any "~ name": the sender chooses that profile name, so a number in it is not
+     * theirs. The text is searched only when the title is blank, so a saved name is never second-guessed.
+     */
+    private fun numberOf(note: Note): PhoneNumber? = BridgeParser.numberIn(note.title?.substringBefore('~')) ?: if (note.title == null) BridgeParser.numberIn(note.text) else null
 
     /** Stores "~ name" for the number. A name learned from an SMS is kept; app and old CNAP entries are replaced. */
     private fun learnName(
@@ -139,6 +143,7 @@ class AppBridgeListener : NotificationListenerService() {
                 pkg = sbn.packageName,
                 postTime = sbn.postTime,
                 category = n.category,
+                template = extras.getString(Notification.EXTRA_TEMPLATE),
                 title = text(Notification.EXTRA_TITLE),
                 text = text(Notification.EXTRA_TEXT),
                 subText = text(Notification.EXTRA_SUB_TEXT),
@@ -165,9 +170,14 @@ internal class Note(
     val conversationTitle: String?,
     val actionTitles: List<String?>,
     val isGroup: Boolean = false,
+    val template: String? = null,
 ) {
-    /** A group's title is its subject, which any member can set, so a group chat never names a caller. */
-    val isGroupChat: Boolean get() = isGroup || conversationTitle != null
+    /**
+     * A group's title is its subject, which any member can set, so a group chat never names a caller. A group call
+     * notification carries no group flag, so its "Incoming group voice call" text marks it.
+     */
+    val isGroupChat: Boolean
+        get() = isGroup || conversationTitle != null || BridgeParser.isGroupCall(listOf(text, bigText))
 
     /**
      * The sender's "~ Name" profile name, read from the title only. WhatsApp writes the title, and the learned name is

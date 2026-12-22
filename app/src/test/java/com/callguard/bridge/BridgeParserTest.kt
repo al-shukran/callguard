@@ -17,18 +17,32 @@ class BridgeParserTest {
 
     @Test
     fun callCategoryIsACall() {
-        assertTrue(BridgeParser.isCall(BridgeParser.CATEGORY_CALL, emptyList()))
+        assertTrue(BridgeParser.isCall(BridgeParser.CATEGORY_CALL, null, emptyList()))
+    }
+
+    @Test
+    fun callStyleTemplateIsACallInAnyLanguage() {
+        assertTrue(BridgeParser.isCall(null, "android.app.Notification\$CallStyle", listOf("Ablehnen", "Annehmen")))
+        assertTrue(BridgeParser.isCall(null, "androidx.core.app.NotificationCompat\$CallStyle", emptyList()))
+        assertFalse(BridgeParser.isCall(null, "android.app.Notification\$MessagingStyle", listOf("Antworten")))
     }
 
     @Test
     fun callStyleActionsMarkACall() {
-        assertTrue(BridgeParser.isCall(null, listOf("Decline", "Answer")))
+        assertTrue(BridgeParser.isCall(null, null, listOf("Decline", "Answer")))
     }
 
     @Test
     fun messageActionsAreNotACall() {
-        assertFalse(BridgeParser.isCall("msg", listOf("Reply", "Mark as read")))
-        assertFalse(BridgeParser.isCall(null, listOf("Call back", "Message")))
+        assertFalse(BridgeParser.isCall("msg", null, listOf("Reply", "Mark as read")))
+        assertFalse(BridgeParser.isCall(null, null, listOf("Call back", "Message")))
+    }
+
+    @Test
+    fun groupCallLineIsAGroupCall() {
+        assertTrue(BridgeParser.isGroupCall(listOf(null, "Incoming group voice call")))
+        assertTrue(BridgeParser.isGroupCall(listOf("Incoming group video call")))
+        assertFalse(BridgeParser.isGroupCall(listOf("Incoming voice call", null)))
     }
 
     @Test
@@ -73,7 +87,8 @@ class BridgeParserTest {
     fun parsersNeverThrowOnMalformedInput() {
         for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
             BridgeParser.numberIn(raw)
-            BridgeParser.isCall(raw, listOf(raw))
+            BridgeParser.isCall(raw, raw, listOf(raw))
+            BridgeParser.isGroupCall(listOf(raw, null))
             BridgeParser.isVideoCall(listOf(raw, null))
             BridgeParser.profileName(raw)?.let { name ->
                 assertTrue(name.length <= 40)

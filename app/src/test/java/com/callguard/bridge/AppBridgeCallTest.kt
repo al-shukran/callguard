@@ -16,6 +16,7 @@ import android.provider.ContactsContract
 import android.service.notification.StatusBarNotification
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
+import com.callguard.core.PhoneNumber
 import com.callguard.data.CallLogEntry
 import com.callguard.data.Direction
 import org.junit.Assert.assertEquals
@@ -34,6 +35,7 @@ import org.robolectric.annotation.Config
 class AppBridgeCallTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val calls = CallGuardApp.graph(context).repos.calls
+    private val cache = CallGuardApp.graph(context).repos.cache
     private val listener =
         Robolectric.buildService(AppBridgeListener::class.java).create().get().apply {
             signingCerts = mapOf("com.whatsapp" to setOf(installSigned(context, "com.whatsapp", TEST_CERT)))
@@ -94,6 +96,36 @@ class AppBridgeCallTest {
         assertEquals(true, cardText()?.contains("WhatsApp CALL", ignoreCase = true))
     }
 
+    @Test
+    fun groupCallNamesNobody() {
+        // A group call notification carries no group flag; its title is the group subject.
+        val call = Notification.CATEGORY_CALL
+        post(SAVED_TITLE, text = "Incoming group voice call", category = call, actions = GROUP_CALL_ACTIONS)
+        post(SAVED_TITLE, text = "Incoming group video call", actions = GROUP_CALL_ACTIONS)
+
+        assertNull(callFor(SAVED))
+        assertNull(cardTitle())
+        assertNull(cache.get(PhoneNumber(SAVED)))
+    }
+
+    @Test
+    fun numberInTheProfileNameIsNotTheCaller() {
+        val title = "~+91 98765 01111"
+        post(title, text = "Incoming voice call", category = Notification.CATEGORY_CALL, actions = CALL_ACTIONS)
+
+        assertNull(callFor(SAVED))
+        assertNull(cardTitle())
+    }
+
+    @Test
+    fun callStyleShowsTheCardWithoutEnglishActions() {
+        val actions = listOf("Ablehnen", "Annehmen")
+        post(SAVED_TITLE, text = "Eingehender Anruf", category = null, actions = actions, template = CALL_STYLE)
+
+        assertEquals(Direction.APP, awaitCall(SAVED).direction)
+        assertEquals("Ada", cardTitle())
+    }
+
     /** The call row for [e164] once every earlier notification is handled, or null when none was written. */
     private fun callFor(e164: String): CallLogEntry? {
         // The listener handles notifications in order, so the marker's row means the earlier ones are done.
@@ -133,8 +165,9 @@ class AppBridgeCallTest {
         subText: String? = null,
         conversationTitle: String? = null,
         isGroup: Boolean = false,
-        category: String = Notification.CATEGORY_MESSAGE,
+        category: String? = Notification.CATEGORY_MESSAGE,
         actions: List<String> = MESSAGE_ACTIONS,
+        template: String? = null,
     ) {
         val n = Notification()
         n.extras.putCharSequence(Notification.EXTRA_TITLE, title)
@@ -144,6 +177,7 @@ class AppBridgeCallTest {
         conversationTitle?.let { n.extras.putCharSequence(Notification.EXTRA_CONVERSATION_TITLE, it) }
         n.extras.putBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, isGroup)
         n.category = category
+        template?.let { n.extras.putString(Notification.EXTRA_TEMPLATE, it) }
         n.actions = actions.map { Notification.Action.Builder(null, it, null).build() }.toTypedArray()
         nextId += 1
         val app = "com.whatsapp"
@@ -160,6 +194,8 @@ class AppBridgeCallTest {
         const val MARKER_TITLE = "+91 98765 00001"
         val MESSAGE_ACTIONS = listOf("Reply", "Mark as read")
         val CALL_ACTIONS = listOf("Decline", "Answer")
+        val GROUP_CALL_ACTIONS = listOf("Decline", "Join")
+        const val CALL_STYLE = "android.app.Notification\$CallStyle"
     }
 }
 

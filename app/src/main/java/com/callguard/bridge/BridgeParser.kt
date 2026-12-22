@@ -13,6 +13,11 @@ object BridgeParser {
 
     private val CALL_LINE = Regex("""incoming[\s ]+(voice|video)[\s ]+call""", RegexOption.IGNORE_CASE)
     private val CALL_ACTION = Regex("""\b(answer|accept|decline|reject|hang[\s ]*up)\b""", RegexOption.IGNORE_CASE)
+    private val GROUP_CALL_LINE = Regex("""incoming[\s ]+group[\s ]+(voice|video)[\s ]+call""", RegexOption.IGNORE_CASE)
+
+    /** Notification.EXTRA_TEMPLATE of a CallStyle notification, from the platform and from AndroidX. */
+    private val CALL_STYLE_TEMPLATES =
+        setOf("android.app.Notification\$CallStyle", "androidx.core.app.NotificationCompat\$CallStyle")
 
     /** A run of digits that may start with "+" and contain spaces, dashes or brackets. */
     private val NUMBER_RUN = Regex("""\+?\d[\d\s\-()]{6,}\d""")
@@ -37,13 +42,21 @@ object BridgeParser {
     private const val MAX_FIELD_LENGTH = 200
 
     /**
-     * A call category or a call-style action such as Answer or Decline. WhatsApp sets both; the text fields are never
-     * read here, because a sender writes what a message says.
+     * A call category, the CallStyle template, or a call-style action such as Answer or Decline. WhatsApp sets all
+     * three; the text fields are never read here, because a sender writes what a message says. The category and the
+     * template do not depend on the language; the action titles are matched in English only.
      */
     fun isCall(
         category: String?,
+        template: String?,
         actionTitles: List<String?>,
-    ): Boolean = category == CATEGORY_CALL || actionTitles.any { it != null && CALL_ACTION.containsMatchIn(it) }
+    ): Boolean =
+        category == CATEGORY_CALL ||
+            template in CALL_STYLE_TEMPLATES ||
+            actionTitles.any { it != null && CALL_ACTION.containsMatchIn(it) }
+
+    /** True when a line reads "Incoming group voice call" or "Incoming group video call". */
+    fun isGroupCall(lines: List<String?>): Boolean = lines.any { it != null && GROUP_CALL_LINE.containsMatchIn(it) }
 
     /** True when the call line says "video". Pass only the text of a notification that [isCall] accepted. */
     fun isVideoCall(lines: List<String?>): Boolean =
