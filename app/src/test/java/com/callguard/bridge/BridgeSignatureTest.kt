@@ -131,7 +131,10 @@ class BridgeSignatureTest {
         shadowOf(context.packageManager).installPackage(info)
     }
 
-    private fun sha256Hex(bytes: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
+    private fun sha256Hex(bytes: ByteArray): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
+        return digest.joinToString("") { "%02x".format(it) }
+    }
 
     private fun awaitMarker() {
         val deadline = System.currentTimeMillis() + 10_000

@@ -6,7 +6,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 
-/** The checks that docs/reference/gradle-tasks.md names: verified artifacts, a wrapper checksum and offline Robolectric. */
+/**
+ * The checks that docs/reference/gradle-tasks.md names: verified artifacts, a wrapper checksum and offline
+ * Robolectric.
+ */
 class DependencyVerificationTest {
     @Test
     fun everyArtifactIsCheckedAgainstAChecksumWithNoTrustRule() {
