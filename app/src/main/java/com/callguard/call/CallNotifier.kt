@@ -31,7 +31,7 @@ object CallNotifier {
      */
     const val CHANNEL_INCOMING_QUIET = "incoming_calls_silent"
 
-    /** Calls screening silenced. Default importance, so they never pop up or ring. */
+    /** Calls screening or Do Not Disturb silenced. Default importance, so they never pop up or ring. */
     const val CHANNEL_SILENCED = "silenced_calls"
 
     /** The call in progress. Low importance: it stays in the shade without alerts. */
@@ -236,7 +236,7 @@ object CallNotifier {
         )
         manager.createNotificationChannel(
             NotificationChannel(CHANNEL_SILENCED, "Silenced calls", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "Calls that screening silenced. They do not ring."
+                description = "Calls that screening or Do Not Disturb silenced. They do not ring."
                 setSound(null, null)
                 enableVibration(false)
             },
