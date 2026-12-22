@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
@@ -36,13 +37,20 @@ class MainActivityDeepLinkTest {
 
     private fun mainIntent(): Intent = Intent().setClassName(app, MainActivity::class.java.name)
 
-    private fun assertIncomingScreenNotShown(intent: Intent) {
-        ActivityScenario.launch<MainActivity>(intent).use {
-            compose.waitForIdle()
+    private fun deepLinkIntent(): Intent =
+        mainIntent()
+            .putExtra(KEY_IDS, intArrayOf(0, incomingId))
+            .putExtra(KEY_EXTRAS, Bundle().apply { putString("number", number) })
 
-            compose.onNodeWithText("is calling", substring = true).assertDoesNotExist()
-            compose.onNodeWithText("01299", substring = true).assertDoesNotExist()
-        }
+    private fun assertNoIncomingScreen() {
+        compose.waitForIdle()
+
+        compose.onNodeWithText("is calling", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("01299", substring = true).assertDoesNotExist()
+    }
+
+    private fun assertIncomingScreenNotShown(intent: Intent) {
+        ActivityScenario.launch<MainActivity>(intent).use { assertNoIncomingScreen() }
     }
 
     @Test
@@ -64,6 +72,26 @@ class MainActivityDeepLinkTest {
                 .putParcelableArrayListExtra(KEY_ARGS, args)
 
         assertIncomingScreenNotShown(intent)
+    }
+
+    @Test
+    fun recreatedActivityDropsTheDeepLinkExtrasToo() {
+        // After process death the system hands the new instance its first launch intent again, with a saved state.
+        Robolectric.buildActivity(MainActivity::class.java, deepLinkIntent()).setup(Bundle()).use {
+            assertNoIncomingScreen()
+        }
+    }
+
+    @Test
+    fun newIntentToTheOpenActivityLosesTheDeepLinkExtras() {
+        val newIntent = deepLinkIntent()
+
+        Robolectric.buildActivity(MainActivity::class.java, mainIntent()).setup().use {
+            it.newIntent(newIntent)
+
+            assertNoIncomingScreen()
+            assertEquals(emptySet<String>(), newIntent.extras?.keySet().orEmpty())
+        }
     }
 
     @Test
