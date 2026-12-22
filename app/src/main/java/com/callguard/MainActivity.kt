@@ -35,6 +35,8 @@ class MainActivity : ComponentActivity() {
             statusBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
         )
+        // Every launch, a recreated one too, so the NavController that setContent creates never reads them.
+        dropNavDeepLink(intent)
         // Rotation keeps the open screen instead of replaying the launch.
         if (savedInstanceState == null) request = requestFrom(intent)
         setContent {
@@ -45,6 +47,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        dropNavDeepLink(intent)
         super.onNewIntent(intent)
         requestFrom(intent)?.let { request = it }
     }
@@ -54,6 +57,9 @@ class MainActivity : ComponentActivity() {
         const val ACTION_OPEN_THREAD = "com.callguard.action.OPEN_THREAD"
         private const val EXTRA_THREAD = "com.callguard.extra.THREAD"
         private val SMS_SCHEMES = setOf("sms", "smsto", "mms", "mmsto")
+
+        /** Prefix of the extras Jetpack Navigation reads as a deep link from its host activity's intent. */
+        private const val NAV_DEEP_LINK_PREFIX = "android-support-nav:controller:"
 
         /**
          * The manifest alias the caller ID card opens. It is not exported, so only CallGuard can start it, and
@@ -69,6 +75,16 @@ class MainActivity : ComponentActivity() {
             Intent(context, MainActivity::class.java)
                 .setAction(ACTION_OPEN_THREAD)
                 .putExtra(EXTRA_THREAD, e164)
+
+        /**
+         * Removes Jetpack Navigation's deep-link extras from [intent]. This activity is exported, so any app can set
+         * them, and the NavController would open the screen they name (the incoming-call screen with a number of the
+         * sender's choice). Screens open only through [requestFrom]; the graph declares no deep links.
+         */
+        fun dropNavDeepLink(intent: Intent?) {
+            val keys = intent?.extras?.keySet() ?: return
+            keys.filter { it.startsWith(NAV_DEEP_LINK_PREFIX) }.forEach(intent::removeExtra)
+        }
 
         /** The screen a launch asks for, or null for a plain launch from the launcher. */
         fun requestFrom(intent: Intent?): OpenRequest? {

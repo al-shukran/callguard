@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Security
 
+- Another app can no longer open a screen through Jetpack Navigation launch extras, so the incoming-call screen opens only from CallGuard's own caller ID card.
 - The release notes come from the version's section of CHANGELOG.md, and a release stops when that section has no entries. The release build reads no Gradle cache, and CI fails when release.yml loses a release gate (#47).
 
 ## [0.3.0] - 2026-12-20
