@@ -34,7 +34,7 @@ fun audioRouteFor(route: Int): AudioRoute =
 /**
  * One call as the in-call screens and notifications show it. Published as an immutable snapshot by [CallManager].
  * [number] is E.164 when the number normalizes, the raw text otherwise, and "PRIVATE" when hidden ([hidden] is true).
- * [silenced] means screening asked for silence, so the call does not ring.
+ * [silenced] means the call does not ring: screening asked for silence, or Do Not Disturb holds it back.
  */
 data class CallState(
     val id: Long,

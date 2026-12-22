@@ -10,35 +10,39 @@ import org.junit.Test
 
 class BridgeParserTest {
     @Test
-    fun incomingVoiceCallLineIsACall() {
-        assertTrue(BridgeParser.isCall(null, listOf("Incoming voice call")))
+    fun callLineSaysVoiceOrVideo() {
         assertFalse(BridgeParser.isVideoCall(listOf("Incoming voice call")))
-    }
-
-    @Test
-    fun incomingVideoCallLineIsAVideoCall() {
-        assertTrue(BridgeParser.isCall(null, listOf("Incoming video call")))
         assertTrue(BridgeParser.isVideoCall(listOf("Incoming video call")))
     }
 
     @Test
-    fun callCategoryIsACallEvenWithoutText() {
-        assertTrue(BridgeParser.isCall(BridgeParser.CATEGORY_CALL, listOf(null, "")))
+    fun callCategoryIsACall() {
+        assertTrue(BridgeParser.isCall(BridgeParser.CATEGORY_CALL, null, emptyList()))
+    }
+
+    @Test
+    fun callStyleTemplateIsACallInAnyLanguage() {
+        assertTrue(BridgeParser.isCall(null, "android.app.Notification\$CallStyle", listOf("Ablehnen", "Annehmen")))
+        assertTrue(BridgeParser.isCall(null, "androidx.core.app.NotificationCompat\$CallStyle", emptyList()))
+        assertFalse(BridgeParser.isCall(null, "android.app.Notification\$MessagingStyle", listOf("Antworten")))
     }
 
     @Test
     fun callStyleActionsMarkACall() {
-        assertTrue(BridgeParser.isCall(null, listOf("+91 98200 11223"), listOf("Decline", "Answer")))
+        assertTrue(BridgeParser.isCall(null, null, listOf("Decline", "Answer")))
     }
 
     @Test
-    fun ordinaryMessageIsNotACall() {
-        assertFalse(BridgeParser.isCall(null, listOf("+91 98200 11223", "Are you free for lunch?"), listOf("Reply", "Mark as read")))
+    fun messageActionsAreNotACall() {
+        assertFalse(BridgeParser.isCall("msg", null, listOf("Reply", "Mark as read")))
+        assertFalse(BridgeParser.isCall(null, null, listOf("Call back", "Message")))
     }
 
     @Test
-    fun missedCallIsNotAnIncomingCall() {
-        assertFalse(BridgeParser.isCall(null, listOf("Missed voice call")))
+    fun groupCallLineIsAGroupCall() {
+        assertTrue(BridgeParser.isGroupCall(listOf(null, "Incoming group voice call")))
+        assertTrue(BridgeParser.isGroupCall(listOf("Incoming group video call")))
+        assertFalse(BridgeParser.isGroupCall(listOf("Incoming voice call", null)))
     }
 
     @Test
@@ -83,7 +87,8 @@ class BridgeParserTest {
     fun parsersNeverThrowOnMalformedInput() {
         for (raw in FuzzInputs.random() + FuzzInputs.adversarial) {
             BridgeParser.numberIn(raw)
-            BridgeParser.isCall(null, listOf(raw), listOf(raw))
+            BridgeParser.isCall(raw, raw, listOf(raw))
+            BridgeParser.isGroupCall(listOf(raw, null))
             BridgeParser.isVideoCall(listOf(raw, null))
             BridgeParser.profileName(raw)?.let { name ->
                 assertTrue(name.length <= 40)

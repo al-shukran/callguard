@@ -6,9 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- On Android 10 to 13 with CallGuard as the dialer, Do Not Disturb no longer silences every call. In Priority mode, calls the Do Not Disturb policy allows ring (anyone, contacts or starred contacts, and repeat callers). An emergency call, or a call within 2 hours after an outgoing emergency call, rings in every mode. A call that Do Not Disturb silences shows as silenced on the call screen.
+
 ### Security
 
 - A link in a message draws in the same order as the address it opens: bidi override and isolate characters are removed from the text, and each link is drawn left to right inside a text that keeps the direction of its own first letter. The link row under a message wraps a long host instead of cutting it and draws its address left to right in a right-to-left layout too, and a user part before "@" in a link is not shown, so the bubble and the row name the host the link opens.
+- App Bridge treats a WhatsApp notification as a call only when WhatsApp marks it as one (call category, CallStyle template, or Answer and Decline actions). Message text no longer makes a call, and a group chat or group call never shows a caller card or writes a call log entry. A number inside a "~" profile name is never read as the caller's number.
 - Another app can no longer open a screen through Jetpack Navigation launch extras, so the incoming-call screen opens only from CallGuard's own caller ID card.
 - The release notes come from the version's section of CHANGELOG.md, and a release stops when that section has no entries. The release build reads no Gradle cache, and CI fails when release.yml loses a release gate (#47).
 
