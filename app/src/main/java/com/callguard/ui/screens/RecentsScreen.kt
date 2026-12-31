@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -51,6 +52,7 @@ import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
 import com.callguard.identity.SourceKind
 import com.callguard.identity.confidence
+import com.callguard.ui.call.SHORT_TAB_HEIGHT
 import com.callguard.ui.components.ActionSheet
 import com.callguard.ui.components.ButtonKind
 import com.callguard.ui.components.CgButton
@@ -153,25 +155,23 @@ fun RecentsScreen(
     val todayBlocked = today.count { it.kind == CallKind.BLOCKED || it.guard?.outcome == "BLOCKED" }
     val visible = recents.filter { filter.keeps(it, spamByNumber[it.number] == true) }
     val groups = visible.groupBy { dayLabel(it.timestamp) }
+    val askForLog = { logPermission.launch(Manifest.permission.READ_CALL_LOG) }
 
-    Box(modifier = modifier.fillMaxSize()) {
+    val header: @Composable () -> Unit = {
+        RecentsHeader(
+            subtitle = "${today.size} calls today · $todayBlocked blocked",
+            filter = filter,
+            onFilter = { filter = it },
+            logOff = !hasLog && recents.isNotEmpty(),
+            onAllowLog = askForLog,
+        )
+    }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // On a short screen the header leaves no room for the rows, so it scrolls with them.
+        val headerScrolls = maxHeight < SHORT_TAB_HEIGHT
         Column(modifier = Modifier.fillMaxSize()) {
-            ScreenTitle("Recents", subtitle = "${today.size} calls today · $todayBlocked blocked")
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                        .selectableGroup()
-                        .padding(horizontal = CgGutter, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                RecentFilter.entries.forEach { option ->
-                    CgChip(option.label, selected = option == filter, onClick = { filter = option })
-                }
-            }
-            val askForLog = { logPermission.launch(Manifest.permission.READ_CALL_LOG) }
-            if (!hasLog && recents.isNotEmpty()) LogOffCard(askForLog)
+            if (!headerScrolls) header()
 
             LazyColumn(
                 modifier =
@@ -180,6 +180,7 @@ fun RecentsScreen(
                         .weight(1f),
                 contentPadding = PaddingValues(bottom = 16.dp),
             ) {
+                if (headerScrolls) item(key = "top") { header() }
                 groups.forEach { (day, rows) ->
                     item(key = "header-$day") { SectionLetter(day) }
                     items(rows) { call ->
@@ -260,6 +261,34 @@ fun RecentsScreen(
                 )
             }
         }
+    }
+}
+
+/** The title, the filter chips and, when [logOff], the card that asks for the call log. */
+@Composable
+private fun RecentsHeader(
+    subtitle: String,
+    filter: RecentFilter,
+    onFilter: (RecentFilter) -> Unit,
+    logOff: Boolean,
+    onAllowLog: () -> Unit,
+) {
+    Column {
+        ScreenTitle("Recents", subtitle = subtitle)
+        Row(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .selectableGroup()
+                    .padding(horizontal = CgGutter, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RecentFilter.entries.forEach { option ->
+                CgChip(option.label, selected = option == filter, onClick = { onFilter(option) })
+            }
+        }
+        if (logOff) LogOffCard(onAllowLog)
     }
 }
 

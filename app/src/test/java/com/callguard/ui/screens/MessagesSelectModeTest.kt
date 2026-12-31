@@ -13,6 +13,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -24,18 +25,25 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
 import com.callguard.core.PhoneNumber
+import com.callguard.ui.AppNav
+import com.callguard.ui.OpenRequest
+import com.callguard.ui.Routes
+import com.callguard.ui.call.assertReachableInList
 import com.callguard.ui.components.MonoRow
 import com.callguard.ui.listTimeLabel
 import com.callguard.ui.theme.CallGuardTheme
@@ -47,6 +55,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
@@ -57,6 +66,8 @@ private const val FIRST = "+91 98765 09001"
 private const val SECOND = "+91 98765 09002"
 private const val WAIT_MS = 5_000L
 
+private const val SHORT = "w740dp-h360dp-xhdpi"
+private const val LAST_ID = 14L
 private val BAR = listOf("Mark read", "Block", "Delete", "More")
 private val MORE = listOf("Allow sender", "Move to inbox", "Mark as spam", "Not spam")
 
@@ -329,6 +340,65 @@ class MessagesSelectModeTest {
         val title = compose.onNodeWithText("Asha Rao", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val end = compose.onNodeWithText("a", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         assertTrue(title.top > end.top)
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenTheLastRowOfTheInboxCanBeReached() = assertLastRowReachable()
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenAtTwiceTheTextSizeTheLastRowOfTheInboxCanBeReached() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertLastRowReachable()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenTheLastRowOfSpamCanBeReached() = assertLastRowReachable(spam = true)
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenAtTwiceTheTextSizeTheLastRowOfSpamCanBeReached() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertLastRowReachable(spam = true)
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenTheLastRowCanBeReachedInSelectMode() = assertLastRowReachable(selecting = true)
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenAtTwiceTheTextSizeTheLastRowCanBeReachedInSelectMode() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertLastRowReachable(selecting = true)
+    }
+
+    /** Messages in the app, over the tab bar, with more rows than show. The last row is the oldest text. */
+    private fun assertLastRowReachable(
+        spam: Boolean = false,
+        selecting: Boolean = false,
+    ) {
+        (3L..LAST_ID).forEach { sms.texts += FakeText(it, "+91987650${9100 + it}", "See you there", sent - it) }
+        if (spam) sms.texts.forEach { graph.settingsStore.block(PhoneNumber(it.address)) }
+        compose.setContent { CallGuardTheme { AppNav(OpenRequest(Routes.MESSAGES)) } }
+        compose.waitUntil(WAIT_MS) {
+            val model = graph.messagesModel.value
+            (if (spam) model?.quiet else model?.inbox)?.size == LAST_ID.toInt()
+        }
+        if (spam) {
+            compose.assertReachableInList(hasText("Spam", substring = true) and isSelectable())
+            compose.onNode(hasText("Spam", substring = true) and isSelectable()).performClick()
+        }
+        if (selecting) {
+            compose.assertReachableInList(hasText("Select"))
+            // The floating button can lie over the link, so this is not a tap.
+            compose.onNodeWithText("Select").performSemanticsAction(SemanticsActions.OnClick)
+            compose.onNodeWithText("0 selected").assertIsDisplayed()
+        }
+
+        compose.assertReachableInList(hasText("+91 98765 09${100 + LAST_ID}"))
     }
 
     @Test

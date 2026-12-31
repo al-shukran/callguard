@@ -16,24 +16,37 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
+import com.callguard.ui.AppNav
+import com.callguard.ui.OpenRequest
+import com.callguard.ui.Routes
+import com.callguard.ui.call.assertReachableInList
 import com.callguard.ui.theme.CallGuardTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowContentResolver
 
 /**
@@ -155,6 +168,101 @@ class ContactsScreenTest {
         compose.onNodeWithTag(LETTER_SCROLLER_TAG).assertDoesNotExist()
     }
 
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenTheHeaderScrollsAndTheFirstAndLastRowShowInFull() = assertShortScreenRows()
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenAtTwiceTheTextSizeTheFirstAndLastRowShowInFull() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertShortScreenRows()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenTheAllowContactsButtonCanBeReached() = assertShortScreenPermissionButton()
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenAtTwiceTheTextSizeTheAllowContactsButtonCanBeReached() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertShortScreenPermissionButton()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenALetterJumpsToItsSectionAndTheMarkFollowsTheScroll() {
+        showShortContacts(*alphabet())
+        marked('A').assertExists()
+        val scroller = compose.onNodeWithTag(LETTER_SCROLLER_TAG)
+        // The scroller does not lie over the header.
+        val button = compose.onNodeWithContentDescription("New contact").getBoundsInRoot()
+        assertTrue(button.right <= scroller.getBoundsInRoot().left)
+
+        scroller.performTouchInput { click(Offset(centerX, letterY('M', height))) }
+
+        compose.onNodeWithText("M Person").assertIsDisplayed()
+        val list = compose.onNode(hasScrollToNodeAction())
+        val letterTop = compose.onNodeWithText("M").getBoundsInRoot().top - list.getBoundsInRoot().top
+        assertTrue("M is $letterTop under the top of the list", letterTop >= 0.dp && letterTop <= SECTION_PADDING)
+        marked('M').assertExists()
+
+        // The item of the header, then a letter and a contact for each letter.
+        list.performScrollToIndex(1 + 2 * ('T' - 'A'))
+        marked('T').assertExists()
+        list.performScrollToIndex(0)
+        marked('A').assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun onATallerScreenTheHeaderStaysWhileTheRowsScroll() {
+        showContacts(*alphabet())
+        val search = compose.onNodeWithText("Search")
+        val top = search.getBoundsInRoot().top
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Z Person"))
+
+        search.assertIsDisplayed()
+        assertEquals(top, search.getBoundsInRoot().top)
+    }
+
+    private fun marked(letter: Char) = compose.onNodeWithTag("$ACTIVE_LETTER_TAG$letter", useUnmergedTree = true)
+
+    private fun assertShortScreenRows() {
+        showShortContacts(*alphabet())
+
+        compose.assertReachableInList(hasText("Z Person"))
+        compose.onNodeWithContentDescription("New contact").assertDoesNotExist()
+        compose.assertReachableInList(hasText("A Person"))
+    }
+
+    private fun assertShortScreenPermissionButton() {
+        compose.setContent { CallGuardTheme { AppNav(OpenRequest(Routes.CONTACTS)) } }
+
+        compose.assertReachableInList(hasText("Allow contacts"))
+    }
+
+    /** Contacts in the app, over the tab bar. The scroller shows once the list has loaded. */
+    private fun showShortContacts(vararg contacts: Contact) {
+        providePhonebook(contacts.toList())
+        compose.setContent { CallGuardTheme { AppNav(OpenRequest(Routes.CONTACTS)) } }
+        compose.waitUntil(LOAD_TIMEOUT_MS) {
+            compose.onAllNodes(hasTestTag(LETTER_SCROLLER_TAG)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun providePhonebook(contacts: List<Contact>) {
+        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
+        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakePhonebook(contacts))
+    }
+
     /** One contact for each letter. Every second one, from A, is a favourite. */
     private fun alphabet(): Array<Contact> {
         val contacts = ('A'..'Z').mapIndexed { i, c -> Contact("$c Person", starred = i % 2 == 0) }
@@ -167,8 +275,7 @@ class ContactsScreenTest {
     ): Float = height * (letter - 'A' + 0.5f) / ('A'..'Z').count()
 
     private fun showContacts(vararg contacts: Contact) {
-        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
-        ShadowContentResolver.registerProviderInternal(ContactsContract.AUTHORITY, FakePhonebook(contacts.toList()))
+        providePhonebook(contacts.toList())
         compose.setContent { CallGuardTheme { ContactsScreen() } }
         // The list loads off the main thread.
         val loaded = contacts.firstOrNull()?.name ?: "No contacts yet"
@@ -177,6 +284,10 @@ class ContactsScreenTest {
 
     private companion object {
         const val LOAD_TIMEOUT_MS = 5_000L
+        const val SHORT = "w740dp-h360dp-xhdpi"
+
+        /** The space above a section letter. */
+        val SECTION_PADDING = 21.dp
     }
 }
 

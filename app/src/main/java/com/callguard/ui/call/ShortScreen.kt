@@ -11,6 +11,9 @@ import androidx.compose.ui.unit.isSpecified
 /** Under this height inside the system bars a screen is short, as a phone in landscape is. */
 internal val SHORT_SCREEN_HEIGHT = 480.dp
 
+/** On a short screen the part above the tab bar is lower than this. */
+internal val SHORT_TAB_HEIGHT = SHORT_SCREEN_HEIGHT - 72.dp
+
 /**
  * For a dialer, whose keys would be cut off on a part of the screen under [limit] high: the content is then laid out
  * higher and scrolls. [height] gives that height from the height of the part, or unspecified for as high as the content
