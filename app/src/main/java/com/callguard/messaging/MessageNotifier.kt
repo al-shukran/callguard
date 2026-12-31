@@ -9,8 +9,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.app.RemoteInput
 import com.callguard.MainActivity
+import com.callguard.R
 import com.callguard.core.PhoneNumber
-import com.callguard.core.PhoneNumbers
+import com.callguard.screening.notificationNumber
 
 /**
  * Posts text notifications: sound for NOTIFY, a silent one for SILENCED, nothing for the rest. Each notification
@@ -58,8 +59,9 @@ object MessageNotifier {
         val notification =
             NotificationCompat
                 .Builder(context, channelId)
-                .setSmallIcon(android.R.drawable.stat_notify_chat)
-                .setContentTitle(name ?: PhoneNumbers.format(number))
+                .setSmallIcon(R.drawable.ic_stat_message)
+                .setColor(context.getColor(R.color.notification_accent))
+                .setContentTitle(name ?: notificationNumber(number.e164))
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
@@ -95,7 +97,8 @@ object MessageNotifier {
         val notification =
             NotificationCompat
                 .Builder(context, CHANNEL_SOUND)
-                .setSmallIcon(android.R.drawable.stat_notify_chat)
+                .setSmallIcon(R.drawable.ic_stat_message)
+                .setColor(context.getColor(R.color.notification_accent))
                 .setContentTitle("Picture or group message")
                 .setContentText("A picture or group message arrived. CallGuard cannot show it yet.")
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)

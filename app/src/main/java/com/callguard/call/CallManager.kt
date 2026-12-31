@@ -420,7 +420,7 @@ private class TrackedCall(
             id = id,
             direction = direction,
             number = key,
-            displayNumber = if (hidden) "PRIVATE NUMBER" else displayNumber(key),
+            displayNumber = if (hidden) "Private number" else displayNumber(key),
             hidden = hidden,
             name = known?.name ?: cnap,
             source = known?.source ?: if (cnap != null) SourceKind.CNAP else SourceKind.NONE,
