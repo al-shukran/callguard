@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toArgb
 import com.callguard.R
 import com.callguard.screening.UNKNOWN_CALLER
+import com.callguard.screening.notificationNumber
 import com.callguard.spam.classify.Rules
 import com.callguard.ui.displayNumber
 import com.callguard.ui.initialsOf
@@ -630,16 +631,18 @@ object OverlayCard {
         }
         val details =
             listOfNotNull(
-                if (spam) "LIKELY SPAM" else null,
-                subtitle.uppercase(),
-                displayNumber(number),
+                if (spam) "Likely Spam" else null,
+                subtitle,
+                notificationNumber(number),
             ).joinToString(" · ")
         val notification =
             Notification
                 .Builder(context, CHANNEL_ID)
-                .setSmallIcon(android.R.drawable.sym_call_incoming)
+                .setSmallIcon(R.drawable.ic_stat_callguard)
+                .setColor(context.getColor(R.color.notification_accent))
                 .setContentTitle(name)
                 .setContentText(details)
+                .setStyle(Notification.BigTextStyle().bigText(details))
                 .setCategory(Notification.CATEGORY_CALL)
                 .setAutoCancel(true)
                 .setTimeoutAfter(DISMISS_MILLIS)

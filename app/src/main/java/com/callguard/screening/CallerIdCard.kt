@@ -8,12 +8,14 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import com.callguard.MainActivity
+import com.callguard.R
 import com.callguard.bridge.OverlayCard
 import com.callguard.core.PhoneNumber
 import com.callguard.identity.ResolutionResult
+import com.callguard.identity.SourceKind
 import com.callguard.spam.SpamAssessment
 import com.callguard.ui.displayNumber
-import com.callguard.ui.label
+import com.callguard.ui.screenLabel
 
 /** Channel for the caller ID card. Heads-up but silent: the ringtone already announces the call. */
 const val CHANNEL_CALLER_ID = "caller_id"
@@ -39,19 +41,38 @@ data class CardText(
     val text: String,
 )
 
+private val NO_BREAK_SPACE = Char(0xA0)
+
+/** A number as a notification shows it. A formatted number gets no-break spaces, so that a line never splits it. */
+fun notificationNumber(e164: String): String {
+    val shown = displayNumber(e164)
+    return if (shown == e164) shown else shown.replace(' ', NO_BREAK_SPACE)
+}
+
 /**
  * Card wording. The title is the name, or [UNKNOWN_CALLER]. The text is the formatted number, the source and the
- * confidence, with the spam score appended when the number is likely spam.
+ * confidence. Likely spam comes first, with its score.
  */
 fun callerCardText(
     identity: ResolutionResult,
     spam: SpamAssessment,
 ): CardText {
-    val parts = mutableListOf(displayNumber(identity.number.e164), identity.source.label())
-    if (identity.isKnown) parts += identity.confidence.name
-    if (spam.isSpam) parts += "LIKELY SPAM · ${spam.score}"
+    val parts =
+        listOfNotNull(
+            if (spam.isSpam) "Likely Spam · ${spam.score}" else null,
+            notificationNumber(identity.number.e164),
+            sourceWords(identity),
+        )
     return CardText(title = identity.name ?: UNKNOWN_CALLER, text = parts.joinToString(" · "))
 }
+
+/** The source of the name and how sure it is. A saved contact and no match stand alone. */
+private fun sourceWords(identity: ResolutionResult): String =
+    when (identity.source) {
+        SourceKind.LOCAL_CONTACT -> "Saved contact"
+        SourceKind.NONE -> "No name found"
+        else -> "${identity.source.screenLabel()} · ${identity.confidence.screenLabel()}"
+    }
 
 /**
  * Posts the caller ID card for answered calls and a notice for rejected ones. Nothing is posted while notifications are off
@@ -83,9 +104,11 @@ class CallerIdNotifier(
         val card =
             Notification
                 .Builder(context, channel)
-                .setSmallIcon(android.R.drawable.sym_call_incoming)
+                .setSmallIcon(R.drawable.ic_stat_callguard)
+                .setColor(context.getColor(R.color.notification_accent))
                 .setContentTitle(text.title)
                 .setContentText(text.text)
+                .setStyle(Notification.BigTextStyle().bigText(text.text))
                 .setAutoCancel(true)
                 .setTimeoutAfter(CARD_TIMEOUT_MILLIS)
                 .setContentIntent(open)
@@ -114,12 +137,17 @@ class CallerIdNotifier(
                 Intent(context, MainActivity::class.java),
                 PendingIntent.FLAG_IMMUTABLE,
             )
+        val shown = notificationNumber(number.e164)
+        val caller = name ?: if (number.e164 == ScreeningVerdicts.PRIVATE_KEY) "private number" else shown
+        val details = if (name != null) "Call rejected · $shown" else "Call rejected"
         val notice =
             Notification
                 .Builder(context, CHANNEL_BLOCKED)
-                .setSmallIcon(android.R.drawable.sym_call_missed)
-                .setContentTitle("Blocked ${name ?: if (number.e164 == ScreeningVerdicts.PRIVATE_KEY) "private number" else displayNumber(number.e164)}")
-                .setContentText(if (name != null) "Call rejected · ${displayNumber(number.e164)}" else "Call rejected")
+                .setSmallIcon(R.drawable.ic_stat_block)
+                .setColor(context.getColor(R.color.notification_accent))
+                .setContentTitle("Blocked $caller")
+                .setContentText(details)
+                .setStyle(Notification.BigTextStyle().bigText(details))
                 .setAutoCancel(true)
                 .setContentIntent(open)
                 .build()
