@@ -41,7 +41,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -259,16 +258,13 @@ private fun ActiveContent(
         Column(Modifier.fillMaxSize().systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             if (keypadShown) {
                 AboveKeypad(call, typed, Modifier.weight(1f))
-                // A key keeps the actions it started with, so the keys are made again for another call.
-                key(call.id) {
-                    DialPad(
-                        onPress = {
-                            typed += it
-                            actions.playDtmf(call.id, it)
-                        },
-                        onRelease = { actions.stopDtmf(call.id) },
-                    )
-                }
+                DialPad(
+                    onPress = {
+                        typed += it
+                        actions.playDtmf(call.id, it)
+                    },
+                    onRelease = { actions.stopDtmf(call.id) },
+                )
                 Spacer(Modifier.height(16.dp))
                 CgButton(
                     text = "Hide keypad",

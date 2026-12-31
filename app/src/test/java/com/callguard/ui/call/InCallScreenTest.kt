@@ -20,9 +20,11 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -313,13 +315,15 @@ class InCallScreenTest {
     }
 
     @Test
-    fun theKeysAndTheTypedDigitsFollowTheCallOnScreen() {
+    fun theKeysAndTheTypedDigitsBelongToTheCallOnScreen() {
         show(active())
         compose.onNodeWithText("Keypad").performClick()
         compose.onNodeWithText("4").performClick()
 
+        compose.onAllNodesWithText("4").assertCountEquals(2)
+
         calls = listOf(active().copy(id = 8))
-        assertAbsent("Mute")
+        compose.onAllNodesWithText("4").assertCountEquals(1)
         compose.onNodeWithText("8").performClick()
 
         assertEquals(listOf("play 7 4", "stop 7", "play 8 8", "stop 8"), done)
