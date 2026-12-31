@@ -62,7 +62,7 @@ Settings take the same route at a smaller scale: one SharedPreferences file name
 | `bridge` | `AppBridgeListener`, `BridgeParser`, `OverlayCard` | The parser has no Android types |
 | `data` | `CallGuardDb`, `Repositories`, `BundledDatabase` | Repositories expose `StateFlow` for the logs |
 | `prefs` | `Settings`, `SettingsStore` | One `StateFlow<Settings>` |
-| `ui` | Screens, the `CgColors` and `CgType` theme tokens, format helpers | Collects the flows with `collectAsStateWithLifecycle` |
+| `ui` | Screens, the `CgPalette` and `CgTypeStyles` theme tokens (read through `CgTheme`), format helpers | Collects the flows with `collectAsStateWithLifecycle` |
 
 ## Contracts that hold across packages
 
@@ -102,7 +102,7 @@ MMS download is not implemented. `MmsReceiver` exists so the SMS role has a comp
 
 ## Flow: an app call
 
-`AppBridgeListener` reads notifications from the packages enabled in the APP BRIDGE section, parses the number and an optional profile name, resolves identity and spam, writes a log entry with direction `APP`, and shows the overlay card when a name was resolved. See [Why CallGuard reads WhatsApp notifications](app-bridge.md).
+`AppBridgeListener` reads notifications from the packages enabled in the App Bridge section, parses the number and an optional profile name, resolves identity and spam, writes a log entry with direction `APP`, and shows the overlay card when a name was resolved. See [Why CallGuard reads WhatsApp notifications](app-bridge.md).
 
 ## Launch routing and the keyboard
 

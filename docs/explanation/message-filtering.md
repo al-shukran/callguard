@@ -25,13 +25,13 @@ The app checks these rules in order and stops at the first rule that matches.
 
 1. The sender is on the block list. The outcome is blocked.
 2. The sender is on the allow list. The outcome is notify.
-3. You set ALWAYS RING or MUTE SENDER for the sender. The outcome is notify, or silenced for MUTE SENDER.
+3. You set **Always ring** or **Mute sender** for the sender. The outcome is notify, or silenced for **Mute sender**.
 4. The sender is a contact. The outcome is notify, or quiet inbox when the number is marked as spam.
 5. The text scores 0.6 or more for spam. The outcome is quiet inbox.
 6. The kind of the text rings, and the number is not marked as spam. The outcome is notify.
-7. CONTACTS ONLY is on. The outcome is blocked.
-8. IGNORE MODE is on. The outcome is quiet inbox.
-9. SILENCE MODE is on. The outcome is silenced.
+7. **Contacts Only** is on. The outcome is blocked.
+8. **Ignore Mode** is on. The outcome is quiet inbox.
+9. **Silence Mode** is on. The outcome is silenced.
 10. The number is marked as spam. The outcome is quiet inbox.
 11. No rule matched. The outcome is notify.
 
@@ -45,17 +45,17 @@ The number reputation is a second check on the sender's number. It uses your spa
 
 ## The kinds
 
-The classifier gives each text one kind. Each kind has a switch under TEXTS THAT RING on the Guard tab.
+The classifier gives each text one kind. Each kind has a switch under **Texts That Ring** on the Guard tab.
 
 | Kind | Switch | Typical text | Rings by default |
 |---|---|---|---|
 | OTP | OTP | Login codes and one-time passwords | Yes |
-| FINANCE | BANKS & INVESTMENTS | Bank, card, UPI, and broker alerts | Yes |
-| GOVERNMENT | GOVERNMENT | Tax, passport, and other official notices | Yes |
-| TRANSACTIONAL | SERVICE & BILLS | Service and bill notices from a registered sender ID or short code | Yes |
-| DELIVERY | DELIVERY | Order, courier, and tracking updates | Yes |
-| PERSONAL | PERSONAL | Texts from a phone number, when no other kind applies | No |
-| PROMOTIONAL | PROMOTIONS | Offers, deals, and advertising | No |
+| FINANCE | Banks & Investments | Bank, card, UPI, and broker alerts | Yes |
+| GOVERNMENT | Government | Tax, passport, and other official notices | Yes |
+| TRANSACTIONAL | Service & Bills | Service and bill notices from a registered sender ID or short code | Yes |
+| DELIVERY | Delivery | Order, courier, and tracking updates | Yes |
+| PERSONAL | Personal | Texts from a phone number, when no other kind applies | No |
+| PROMOTIONAL | Promotions | Offers, deals, and advertising | No |
 | SCAM | (no switch) | Likely fraud or phishing. Always goes to the quiet inbox | No |
 
 A text that is neither a scam nor a promotion gets its specific kind first, such as OTP or DELIVERY. Otherwise the scam and promotion checks decide. A text that matches no kind is TRANSACTIONAL when it comes from a registered sender ID or short code, and PERSONAL otherwise.
@@ -66,11 +66,11 @@ A text can look like a bank message and still be a scam. The spam check runs bef
 
 ## Why contacts are not scored
 
-The classifier does not change how a text from a contact is handled. That is why the TEXTS THAT RING switches only affect senders who are not contacts. The number reputation still applies to contacts.
+The classifier does not change how a text from a contact is handled. That is why the **Texts That Ring** switches only affect senders who are not contacts. The number reputation still applies to contacts.
 
 ## Sender actions
 
-ALWAYS RING and MUTE SENDER come before the kind and spam rules. ALWAYS RING wins over CONTACTS ONLY, the kind switches, and the spam score. MUTE SENDER silences a text whatever its kind or score. The block list and the allow list still come first.
+**Always ring** and **Mute sender** come before the kind and spam rules. **Always ring** wins over **Contacts Only**, the kind switches, and the spam score. **Mute sender** silences a text whatever its kind or score. The block list and the allow list still come first.
 
 An Indian DLT sender ID, such as VM-HDFCBK-S, is stored under its brand header, HDFCBK. So one action also covers AX-HDFCBK and other prefixes of that brand.
 
@@ -78,7 +78,7 @@ An Indian DLT sender ID, such as VM-HDFCBK-S, is stored under its brand header, 
 
 A text from a contact rings even when it looks like spam, unless the number is marked as spam. The classifier does not check it.
 
-A real alert with a high spam score goes to the quiet inbox. To fix that sender, use ALWAYS RING or Allow in the conversation sheet.
+A real alert with a high spam score goes to the quiet inbox. To fix that sender, use **Always ring** or **Allow** in the conversation sheet.
 
 ## Where the decision happens
 
@@ -90,7 +90,7 @@ The order above decides each text when it arrives. A text that arrived before Ca
 
 ## What a spam mark changes
 
-When you mark a conversation SPAM or NOT SPAM on the Messages screen, three things happen. The number reputation records your mark, so rules 4, 6, and 10 use it for new texts. The conversation moves at once: SPAM to the Spam tab, NOT SPAM to the Inbox. The classifier also learns the newest text from that sender and saves what it learned on the phone.
+When you mark a conversation with **Mark as spam** or **Not spam** on the Messages screen, three things happen. The number reputation records your mark, so rules 4, 6, and 10 use it for new texts. The conversation moves at once: **Mark as spam** to the Spam tab, **Not spam** to the Inbox. The classifier also learns the newest text from that sender and saves what it learned on the phone.
 
 The word model adds to the score only after it has learned 20 texts. Until then, your marks change the number reputation and the tab, not the spam score. See [Filter texts by kind and act on many at once](../how-to/filter-and-act-on-texts.md).
 
