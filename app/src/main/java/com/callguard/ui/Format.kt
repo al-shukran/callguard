@@ -36,7 +36,7 @@ fun todayStats(calls: List<CallLogEntry>): TodayStats {
     )
 }
 
-/** "+91 98200 11223" for Indian numbers, E.164 otherwise. */
+/** "+91 98765 01234" for Indian numbers, E.164 otherwise. */
 fun displayNumber(e164: String): String = PhoneNumbers.format(PhoneNumber(e164))
 
 /** The number without its +91 country code, which is how it is typed on the keypad. */

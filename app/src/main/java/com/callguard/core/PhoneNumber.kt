@@ -1,6 +1,6 @@
 package com.callguard.core
 
-/** E.164 ("+919876543210") for numbers; raw text for alphanumeric and short-code senders ("VM-HDFCBK", "56767"). */
+/** E.164 ("+919876501234") for numbers; raw text for alphanumeric and short-code senders ("VM-HDFCBK", "56767"). */
 @JvmInline
 value class PhoneNumber(
     val e164: String,
@@ -37,7 +37,7 @@ object PhoneNumbers {
         return if (national.length in 7..15) PhoneNumber("+$national") else null
     }
 
-    /** "+91 98765 43210" for +91 numbers with 10 national digits; the E.164 form otherwise. */
+    /** "+91 98765 01234" for +91 numbers with 10 national digits; the E.164 form otherwise. */
     fun format(n: PhoneNumber): String {
         val e = n.e164
         return if (e.length == 13 && e.startsWith("+91")) "+91 ${e.substring(3, 8)} ${e.substring(8)}" else e
