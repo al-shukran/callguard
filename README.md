@@ -16,7 +16,7 @@ CallGuard shows who is calling, names the source of that name, and holds back th
 
 - Resolves a caller's name from the carrier's CNAP (Calling Name Presentation) signal, then from your phonebook, then from names CallGuard has learned on this phone, and labels each name with the source that produced it.
 - Screens incoming calls before they ring with an allow list, a block list, contacts-only blocking (on by default once Contacts access is granted), and a spam score computed on the device.
-- Holds back texts the same way, and Ignore mode moves messages from unknown senders into the Spam tab of Messages.
+- Holds back texts the same way, and Ignore Mode moves messages from unknown senders into the Spam tab of Messages.
 - Works as the default phone app (incoming and in-call screens, keypad, contacts, one merged recents list) and as the default SMS app (conversations, and reply from the notification).
 - Shows a caller card over WhatsApp when you grant notification access and the overlay permission.
 - Keeps names, calls, and messages on the phone. There is no backend, no account, and no INTERNET permission in the manifest.

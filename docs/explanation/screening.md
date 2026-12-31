@@ -14,13 +14,13 @@ The full screening runs on a two-thread daemon pool, because it reads the phoneb
 
 ## Why the rules are an ordered list
 
-The policy evaluates conditions in a fixed order and returns at the first match. There is no weighting and no score. The order is the design: a blocked number is blocked whatever else is true about it, an allow-listed number rings even with contacts only and silence mode on, and spam never blocks a call unless the user turned on `BLOCK SPAM`.
+The policy evaluates conditions in a fixed order and returns at the first match. There is no weighting and no score. The order is the design: a blocked number is blocked whatever else is true about it, an allow-listed number rings even with contacts only and silence mode on, and spam never blocks a call unless the user turned on `Block Spam`.
 
 An ordered list was chosen because it can be tested as a table. `ScreeningPolicyTest` covers each branch as a plain JVM test with no Android types, which is only possible because the policy takes an identity, a spam assessment, a settings record, and a Boolean. The costs of the choice:
 
 - No rule can be overridden by a more specific one. A number that is both allow-listed and a heavy repeat caller rings, because the allow list is checked first.
 - The order is a product decision that has to be defended in prose. A scoring model would hide the same decision inside weights.
-- Silence mode cannot act on a number with a resolved name, even a name the app learned itself. The unknown test is "not in contacts and no name from any source", which is stricter than "not in contacts".
+- Silence Mode cannot act on a number with a resolved name, even a name the app learned itself. The unknown test is "not in contacts and no name from any source", which is stricter than "not in contacts".
 
 ## Why an emergency call always rings
 
@@ -73,7 +73,7 @@ The same key is the number a call is screened under (`screeningNumber`). A numbe
 
 Nothing in this section delays the call, because all of it runs after the response was sent.
 
-The call is logged with the answer that went out. A CNAP name is shown for that call only and is not stored in the cache: the caller's carrier sets it, so it is not proof of identity for a later call or text. Entries with origin `call` that version 0.2.0 and earlier stored are never read. For an incoming call, the service then posts either a caller ID card or a blocked notice. A hidden call gets the blocked notice when it is blocked, and never a card. The card shows the name or `UNKNOWN`, the number, the source, the confidence, and the spam score when the number is likely spam.
+The call is logged with the answer that went out. A CNAP name is shown for that call only and is not stored in the cache: the caller's carrier sets it, so it is not proof of identity for a later call or text. Entries with origin `call` that version 0.2.0 and earlier stored are never read. For an incoming call, the service then posts either a caller ID card or a blocked notice. A hidden call gets the blocked notice when it is blocked, and never a card. The caller card shows the call line, the name or `Unknown Caller`, the number, and `Likely Spam` when the number is likely spam. The caller ID notification shows the number, the source and the confidence, with `Likely Spam` and the score first.
 
 Three conditions change that. A blocked call gets a low-importance notice on the `blocked` channel and no card. While CallGuard holds the dialer role, no card and no overlay are posted, because the in-call screen already shows who is calling. The overlay card appears only with the overlay permission; without it, `OverlayCard` posts a heads-up notification on the `caller_id` channel instead.
 

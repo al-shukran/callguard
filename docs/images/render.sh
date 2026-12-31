@@ -10,7 +10,7 @@ set -eu
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 SRC="$HERE/src"
-RAW="$HERE/../../store/raw"
+RAW="$HERE/raw"
 CSS="$SRC/docs.css"
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 PROFILE="${TMPDIR:-/tmp}/callguard-docs-chrome-profile"
@@ -58,7 +58,7 @@ for pair in $SHOTS; do
   [ -f "$RAW/$cap.png" ] || missing="$missing $cap.png"
 done
 if [ -n "$missing" ]; then
-  echo "Missing raw captures in store/raw/:$missing" >&2
+  echo "Missing raw captures in docs/images/raw/:$missing" >&2
   echo "Shots that use a missing capture will fail to render." >&2
 fi
 
