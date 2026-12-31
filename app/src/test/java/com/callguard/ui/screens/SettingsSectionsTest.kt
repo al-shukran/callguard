@@ -27,4 +27,14 @@ class SettingsSectionsTest {
 
         assertTrue("export label must name texts: $label", label.contains("TEXTS"))
     }
+
+    @Test
+    fun guardFooterShowsBuildVersionName() {
+        val footer = source.lines().single { it.contains("INDIA") }
+
+        assertTrue(
+            "footer must show BuildConfig.VERSION_NAME: $footer",
+            footer.contains("CALLGUARD \${BuildConfig.VERSION_NAME}"),
+        )
+    }
 }
