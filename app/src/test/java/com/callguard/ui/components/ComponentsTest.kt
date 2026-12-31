@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -24,6 +25,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import com.callguard.ui.call.assertReachable
 import com.callguard.ui.theme.CallGuardTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -161,5 +163,33 @@ class ComponentsTest {
             val bars = WindowCompat.getInsetsController(window, window.decorView)
             assertTrue(bars.isAppearanceLightStatusBars)
         }
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-xhdpi")
+    fun sheetActionsOnAShortScreenScrollIntoView() {
+        compose.setContent {
+            CallGuardTheme {
+                Box {
+                    SheetOverlay(open = true, onDismiss = {}) {
+                        ActionSheet(
+                            name = "Asha Rao",
+                            number = "+91 98765 01234",
+                            actions =
+                                listOf(
+                                    SheetAction("Call", Icons.Filled.Call) {},
+                                    SheetAction("Text", Icons.Filled.Call) {},
+                                    SheetAction("Mark spam", Icons.Filled.Call) {},
+                                    SheetAction("Block", Icons.Filled.Call, danger = true) {},
+                                ),
+                            onDelete = {},
+                        )
+                    }
+                }
+            }
+        }
+
+        compose.assertReachable(hasText("Share"))
+        compose.assertReachable(hasText("Delete"))
     }
 }

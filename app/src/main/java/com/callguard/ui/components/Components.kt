@@ -1277,8 +1277,7 @@ private fun SheetPanel(
     modifier: Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    // A sheet taller than the screen scrolls. Only a large font makes one that tall.
-    val scroll = if (isLargeFont()) Modifier.verticalScroll(rememberScrollState()) else Modifier
+    // A sheet taller than the screen scrolls, at every font size.
     Column(
         modifier =
             modifier
@@ -1287,7 +1286,7 @@ private fun SheetPanel(
                 .background(CgTheme.colors.island)
                 // A tap on the panel stays on the panel and never reaches the scrim under it.
                 .pointerInput(Unit) { detectTapGestures { } }
-                .then(scroll)
+                .verticalScroll(rememberScrollState())
                 .navigationBarsPadding()
                 .padding(top = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
