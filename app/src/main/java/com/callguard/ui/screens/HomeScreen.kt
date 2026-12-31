@@ -7,18 +7,17 @@ import android.content.Intent
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,10 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
@@ -40,25 +37,31 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.callguard.CallGuardApp
 import com.callguard.identity.confidence
 import com.callguard.identity.hasReadContacts
+import com.callguard.ui.TodayStats
+import com.callguard.ui.components.ButtonKind
+import com.callguard.ui.components.ButtonTone
+import com.callguard.ui.components.CgButton
+import com.callguard.ui.components.CgCard
 import com.callguard.ui.components.CgDivider
 import com.callguard.ui.components.CgGutter
 import com.callguard.ui.components.CgLabel
-import com.callguard.ui.components.CgPill
-import com.callguard.ui.components.DotHeading
+import com.callguard.ui.components.CgTag
 import com.callguard.ui.components.MonoRow
 import com.callguard.ui.components.PillAvatar
-import com.callguard.ui.components.RedPill
+import com.callguard.ui.components.ScreenTitle
+import com.callguard.ui.components.SectionLetter
 import com.callguard.ui.components.SourceChip
+import com.callguard.ui.components.TagKind
+import com.callguard.ui.components.isLargeFont
 import com.callguard.ui.displayNumber
 import com.callguard.ui.initialsOf
-import com.callguard.ui.label
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.CgType
+import com.callguard.ui.screenLabel
+import com.callguard.ui.theme.CgTheme
 import com.callguard.ui.timeLabel
 import com.callguard.ui.todayStats
 
 /**
- * The GUARD tab: protection status, today's counts and the last identified callers, then every setting in sections
+ * The Guard tab: protection status, today's counts and the last identified callers, then every setting in sections
  * below them, all on one scroll. Status is read from the platform on every resume. [onOpenLists] opens the allow and
  * block lists. [onPreviewCall] is the hidden debug entry into the incoming-call screen.
  */
@@ -102,109 +105,77 @@ fun HomeScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState()),
     ) {
-        Spacer(Modifier.height(12.dp))
-        DotHeading(
-            text = "CallGuard",
-            style = CgType.DisplayXL,
-            modifier = Modifier.padding(horizontal = CgGutter),
-        )
-        CgLabel(
-            text = "India · caller id + spam shield",
-            modifier = Modifier.padding(horizontal = CgGutter, vertical = 8.dp),
-        )
+        ScreenTitle(title = "CallGuard", subtitle = "India · Caller ID + spam shield")
 
-        // Protection status card
-        Column(
-            modifier =
-                Modifier
-                    .padding(horizontal = CgGutter, vertical = 12.dp)
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(CgColors.Surface)
-                    .padding(20.dp),
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                CgLabel("Protection")
-                CgLabel(if (pending == 0) "All on" else "Action needed")
-            }
-            DotHeading(
-                text = if (pending == 0) "PROTECTED" else "$pending TO SET UP",
-                style = CgType.Title,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-            Spacer(Modifier.height(10.dp))
-            StatusLine(
-                label = "Call screening role",
-                on = screeningOn,
-                onSetUp = {
-                    roleLauncher.launch(
-                        context
-                            .getSystemService(RoleManager::class.java)
-                            .createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),
-                    )
-                },
-            )
-            CgDivider()
-            StatusLine(
-                label = "WhatsApp bridge",
-                on = bridgeOn,
-                onSetUp = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
-            )
-            if (needsContacts) {
-                CgDivider()
-                ActionLine(
-                    label = "Contacts access",
-                    action = "Grant contacts",
-                    onAction = { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) },
+        CgCard(modifier = Modifier.padding(top = 12.dp), radius = 28.dp) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 8.dp)) {
+                ProtectionHeader(pending)
+                StatusLine(
+                    label = "Call screening role",
+                    on = screeningOn,
+                    onSetUp = {
+                        roleLauncher.launch(
+                            context
+                                .getSystemService(RoleManager::class.java)
+                                .createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING),
+                        )
+                    },
                 )
+                CgDivider()
+                StatusLine(
+                    label = "WhatsApp bridge",
+                    on = bridgeOn,
+                    onSetUp = { context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) },
+                )
+                if (needsContacts) {
+                    CgDivider()
+                    ProtectionRow("Contacts access") {
+                        SetUpButton("Grant contacts") { contactsLauncher.launch(Manifest.permission.READ_CONTACTS) }
+                    }
+                }
             }
         }
 
-        // Today's counts
-        CgLabel("Today", modifier = Modifier.padding(start = CgGutter, end = CgGutter, top = 12.dp))
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CgGutter, vertical = 8.dp),
-        ) {
-            StatCell(stats.identified.toString(), "Identified", Modifier.weight(1f))
-            StatCell(stats.silenced.toString(), "Silenced", Modifier.weight(1f))
-            StatCell(stats.blocked.toString(), "Blocked", Modifier.weight(1f), accent = CgColors.Red)
-        }
+        SectionLetter("Today")
+        TodayCounts(stats)
 
-        // Last identified callers
-        CgLabel("Last identified", modifier = Modifier.padding(start = CgGutter, end = CgGutter, top = 24.dp, bottom = 4.dp))
+        SectionLetter("Last identified")
         if (identified.isEmpty()) {
-            CgLabel("Nothing identified yet", modifier = Modifier.padding(horizontal = CgGutter, vertical = 12.dp))
-        }
-        identified.forEach { call ->
-            MonoRow(
-                title = call.name.orEmpty(),
-                subtitle = "${displayNumber(call.number)} · ${timeLabel(call.timestamp)}",
-                leading = { PillAvatar(initialsOf(call.name)) },
-                trailing = { SourceChip(call.source.label(), call.source.confidence.name) },
+            Text(
+                text = "Nothing identified yet",
+                style = CgTheme.type.small,
+                color = CgTheme.colors.ink2,
+                modifier = Modifier.padding(horizontal = CgGutter),
             )
+        } else {
+            CgCard {
+                identified.forEachIndexed { index, call ->
+                    if (index > 0) CgDivider()
+                    MonoRow(
+                        title = call.name.orEmpty(),
+                        subtitle = "${displayNumber(call.number)} · ${timeLabel(call.timestamp)}",
+                        subtitleStyle = CgTheme.type.time,
+                        // A phone number wraps. It is never cut.
+                        subtitleMaxLines = Int.MAX_VALUE,
+                        leading = { PillAvatar(initialsOf(call.name)) },
+                        trailing = { SourceChip(call.source.screenLabel(), call.source.confidence.screenLabel()) },
+                        inCard = true,
+                    )
+                }
+            }
         }
 
         // Every setting, on the same scroll as the status above.
         SettingsSections(onOpenLists = onOpenLists)
 
         // Hidden debug entry: opens the incoming-call preview.
-        Text(
-            text = "PREVIEW CALL",
-            style = CgType.Label,
-            color = CgColors.TextFaint,
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clickable(onClick = onPreviewCall)
-                    .padding(vertical = 28.dp),
+        CgButton(
+            text = "Preview Call",
+            onClick = onPreviewCall,
+            modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp, bottom = 16.dp),
+            kind = ButtonKind.TEXT,
+            tone = ButtonTone.QUIET,
+            small = true,
         )
     }
 }
@@ -215,59 +186,95 @@ private fun isScreeningHeld(context: Context): Boolean = context.getSystemServic
 /** WhatsApp bridge is on when this app is enabled as a notification listener. */
 private fun isBridgeEnabled(context: Context): Boolean = context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
 
+/** "Protection" and whether all is on, then the state in large type. At a large font the first line wraps. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ProtectionHeader(pending: Int) {
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        CgLabel("Protection")
+        Text(
+            text = if (pending == 0) "All on" else "Action needed",
+            style = CgTheme.type.label,
+            color = CgTheme.colors.ink2,
+        )
+    }
+    Text(
+        text = if (pending == 0) "Protected" else "$pending to set up",
+        style = CgTheme.type.titleL,
+        color = CgTheme.colors.ink,
+        modifier = Modifier.padding(top = 8.dp, bottom = 4.dp),
+    )
+}
+
+/** A protection row that is on, or that opens its system setting on a tap. */
 @Composable
 private fun StatusLine(
     label: String,
     on: Boolean,
     onSetUp: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .clickable(enabled = !on, onClick = onSetUp)
-                .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label.uppercase(), style = CgType.Row, color = CgColors.White)
-        if (on) {
-            CgPill("On", containerColor = Color.Transparent, contentColor = CgColors.White, borderColor = CgColors.White)
-        } else {
-            RedPill("Set up")
+    ProtectionRow(label, Modifier.clickable(enabled = !on, onClick = onSetUp)) {
+        if (on) CgTag("On", kind = TagKind.SAFE) else SetUpButton("Set up", onSetUp)
+    }
+}
+
+/** What is protected, then its tag or button. At a large font the tag or button moves under the text. */
+@Composable
+private fun ProtectionRow(
+    label: String,
+    modifier: Modifier = Modifier,
+    end: @Composable () -> Unit,
+) {
+    val row = modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp)
+    val text: @Composable (Modifier) -> Unit = {
+        Text(label, style = CgTheme.type.rowTitle, color = CgTheme.colors.ink, modifier = it)
+    }
+    if (isLargeFont()) {
+        Column(row, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            text(Modifier)
+            end()
+        }
+    } else {
+        Row(row, horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            text(Modifier.weight(1f))
+            end()
         }
     }
 }
 
-/** A status row whose only control is a red action pill, for a permission the user still has to allow. */
 @Composable
-private fun ActionLine(
-    label: String,
-    action: String,
-    onAction: () -> Unit,
+private fun SetUpButton(
+    text: String,
+    onClick: () -> Unit,
 ) {
-    Row(
-        modifier =
-            Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(label.uppercase(), style = CgType.Row, color = CgColors.White)
-        RedPill(action, onClick = onAction)
+    CgButton(text = text, onClick = onClick, kind = ButtonKind.OUTLINE, small = true)
+}
+
+/** Today's three counts, side by side, or stacked at a large font. */
+@Composable
+private fun TodayCounts(stats: TodayStats) {
+    val counts: @Composable (Modifier) -> Unit = { cell ->
+        StatCell(stats.identified, "Identified", cell)
+        StatCell(stats.silenced, "Silenced", cell)
+        StatCell(stats.blocked, "Blocked", cell, color = CgTheme.colors.danger)
+    }
+    val modifier = Modifier.fillMaxWidth().padding(horizontal = CgGutter)
+    if (isLargeFont()) {
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) { counts(Modifier) }
+    } else {
+        Row(modifier) { counts(Modifier.weight(1f)) }
     }
 }
 
 @Composable
 private fun StatCell(
-    value: String,
+    value: Int,
     label: String,
     modifier: Modifier,
-    accent: Color = CgColors.White,
+    color: Color = CgTheme.colors.ink,
 ) {
     Column(modifier = modifier) {
-        DotHeading(text = value, style = CgType.Display, color = accent)
-        CgLabel(label)
+        Text(value.toString(), style = CgTheme.type.stat, color = color)
+        Text(label, style = CgTheme.type.label, color = CgTheme.colors.ink2)
     }
 }

@@ -414,7 +414,7 @@ fun CgLabel(
         modifier = modifier,
         style = CgTheme.type.eyebrow,
         color = color,
-        maxLines = 1,
+        maxLines = if (isLargeFont()) 2 else 1,
         overflow = TextOverflow.Ellipsis,
     )
 }
