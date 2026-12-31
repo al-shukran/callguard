@@ -24,7 +24,7 @@ object BridgeParser {
 
     /**
      * The "~ Name" profile prefix WhatsApp shows for a sender who is not saved. It must sit at the start of the
-     * field, optionally after the number ("+91 98200 11223 ~Ramesh"), so "Hi ~ there" in a message is not a name.
+     * field, optionally after the number ("+91 98765 01234 ~Ramesh"), so "Hi ~ there" in a message is not a name.
      * The name stops at ":", "·" or any other punctuation.
      */
     private val PROFILE_NAME =
