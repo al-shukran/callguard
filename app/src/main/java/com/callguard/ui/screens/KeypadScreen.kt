@@ -5,23 +5,25 @@ import android.content.Intent
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Backspace
 import androidx.compose.material.icons.filled.Call
@@ -30,6 +32,7 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Voicemail
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,14 +43,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -63,26 +63,29 @@ import com.callguard.identity.Confidence
 import com.callguard.identity.SourceKind
 import com.callguard.identity.hasReadContacts
 import com.callguard.spam.SpamPolicy
+import com.callguard.ui.components.ButtonKind
+import com.callguard.ui.components.ButtonTone
+import com.callguard.ui.components.CgButton
+import com.callguard.ui.components.CgCard
 import com.callguard.ui.components.CgGutter
 import com.callguard.ui.components.CgLabel
-import com.callguard.ui.components.CgPill
-import com.callguard.ui.components.DotHeading
+import com.callguard.ui.components.EmptyState
+import com.callguard.ui.components.FontScaleCap
 import com.callguard.ui.components.MonoRow
 import com.callguard.ui.components.PillAvatar
-import com.callguard.ui.components.RedPill
 import com.callguard.ui.components.RoundKey
+import com.callguard.ui.components.SMALL_FONT_CAP
 import com.callguard.ui.components.ScoreBar
 import com.callguard.ui.components.SourceChip
+import com.callguard.ui.components.TITLE_FONT_CAP
+import com.callguard.ui.components.isLargeFont
 import com.callguard.ui.dialMatches
 import com.callguard.ui.displayNumber
 import com.callguard.ui.initialsOf
-import com.callguard.ui.label
 import com.callguard.ui.rememberContactPhoto
 import com.callguard.ui.rememberPlaceCall
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.CgType
-import com.callguard.ui.theme.DotFont
-import com.callguard.ui.theme.MonoFont
+import com.callguard.ui.screenLabel
+import com.callguard.ui.theme.CgTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -105,7 +108,7 @@ private data class Suggestion(
 
 /**
  * The dialer. Matching contacts and recent calls sit above the keypad while digits are typed (or the recent calls
- * when nothing is typed). The centre white key places the call, the left and right keys open Recents and Contacts.
+ * when nothing is typed). The centre filled key places the call, the left and right keys open Recents and Contacts.
  * "Who is this?" shows the caller-ID lookup in place of the suggestions. [initialNumber] pre-fills the pad when the
  * app is opened from a dial link.
  */
@@ -196,11 +199,7 @@ fun KeypadScreen(
         ) {
             val shown = card
             if (shown != null) {
-                LookupCard(
-                    result = shown,
-                    onClose = { card = null },
-                    modifier = Modifier.padding(top = 12.dp),
-                )
+                LookupCard(result = shown, onClose = { card = null })
             } else {
                 SuggestionList(
                     suggestions = suggestions,
@@ -211,37 +210,52 @@ fun KeypadScreen(
             }
         }
 
-        DotHeading(
-            text = typedDisplay(digits),
-            style = TextStyle(fontFamily = DotFont, fontWeight = FontWeight.Black, fontSize = 30.sp, lineHeight = 34.sp, letterSpacing = 1.sp),
-            textAlign = TextAlign.Center,
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = CgGutter),
-        )
         Spacer(Modifier.height(8.dp))
-        Row(
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .height(36.dp),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (digits.isNotEmpty()) {
-                CgPill(
-                    text = "Who is this?",
-                    containerColor = Color.Transparent,
-                    contentColor = CgColors.White,
-                    borderColor = CgColors.TextFaint,
-                    onClick = { whoIsThis() },
+        FontScaleCap(TITLE_FONT_CAP) {
+            Box(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 40.dp)
+                        .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = typedDisplay(digits),
+                    style = CgTheme.type.numberL,
+                    color = CgTheme.colors.ink,
+                    textAlign = TextAlign.Center,
                 )
-                Spacer(Modifier.width(12.dp))
-                RedPill("+ Add contact", filled = false, dashed = true, onClick = { addContact() })
+            }
+            // The row is 48 dp high for the touch targets. It keeps its height when empty, so the keys do not move.
+            Row(
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (digits.isNotEmpty()) {
+                    CgButton(
+                        text = "Who is this?",
+                        onClick = { whoIsThis() },
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                        kind = ButtonKind.OUTLINE,
+                        small = true,
+                    )
+                    CgButton(
+                        text = "+ Add contact",
+                        onClick = { addContact() },
+                        modifier = Modifier.minimumInteractiveComponentSize(),
+                        kind = ButtonKind.DASHED,
+                        tone = ButtonTone.DANGER,
+                        small = true,
+                    )
+                }
             }
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(6.dp))
 
         DialPad(
             onKey = { type(it) },
@@ -313,9 +327,9 @@ private fun SuggestionList(
     modifier: Modifier = Modifier,
 ) {
     if (suggestions.isEmpty()) {
-        CgLabel(
+        EmptyState(
             text = if (typed) "No matches" else "No recent calls",
-            modifier = modifier.padding(horizontal = CgGutter, vertical = 12.dp),
+            modifier = modifier.verticalScroll(rememberScrollState()),
         )
         return
     }
@@ -325,15 +339,10 @@ private fun SuggestionList(
             MonoRow(
                 title = s.name ?: displayNumber(s.number),
                 subtitle = if (s.name != null) displayNumber(s.number) else null,
+                subtitleStyle = CgTheme.type.number,
                 leading = { PillAvatar(s.name?.let(::initialsOf) ?: "#", photo = photo) },
                 trailing = {
-                    CgPill(
-                        text = "Call",
-                        containerColor = CgColors.SurfaceHigh,
-                        contentColor = CgColors.White,
-                        borderColor = CgColors.White,
-                        onClick = { onCall(s.number) },
-                    )
+                    CgButton(text = "Call", onClick = { onCall(s.number) }, kind = ButtonKind.OUTLINE, small = true)
                 },
                 onClick = { onCall(s.number) },
             )
@@ -356,68 +365,54 @@ private fun lookupResult(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun LookupCard(
     result: LookupResult,
     onClose: () -> Unit,
-    modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier =
-            modifier
-                .fillMaxWidth()
-                .padding(horizontal = CgGutter)
-                .clip(RoundedCornerShape(28.dp))
-                .background(CgColors.Surface)
-                .clickable(onClick = onClose)
-                .padding(20.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CgLabel("Who is this?")
-            SourceChip(result.source.label(), result.confidence.name)
-        }
-        DotHeading(
-            text = result.name ?: "UNKNOWN",
-            style = CgType.Title,
-            modifier = Modifier.padding(top = 14.dp),
-        )
-        Text(
-            text = displayNumber(result.number),
-            style = CgType.Row,
-            color = CgColors.TextDim,
-            maxLines = 1,
-        )
-        Spacer(Modifier.height(18.dp))
-        Row(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.weight(1f)) {
-                CgLabel("Confidence")
-                Text(
-                    text = result.confidence.name,
-                    style = CgType.Row,
-                    color = CgColors.White,
-                    maxLines = 1,
-                )
+    // A card taller than the space above the number scrolls.
+    CgCard(modifier = Modifier.verticalScroll(rememberScrollState()).padding(vertical = 12.dp), radius = 28.dp) {
+        Column(Modifier.clickable(onClick = onClose).padding(20.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                CgLabel("Who is this?", Modifier.align(Alignment.CenterVertically))
+                SourceChip(result.source.screenLabel(), result.confidence.screenLabel())
             }
-            Column(modifier = Modifier.weight(1f)) {
-                CgLabel("Spam score")
-                Text(
-                    text = "${result.spamScore} / 100",
-                    style = CgType.Row,
-                    color = if (result.spamScore >= SpamPolicy.SPAM_THRESHOLD) CgColors.Red else CgColors.White,
-                    maxLines = 1,
-                )
+            Text(
+                text = result.name ?: "Unknown",
+                style = CgTheme.type.titleL,
+                color = CgTheme.colors.ink,
+                modifier = Modifier.padding(top = 14.dp),
+            )
+            Text(text = displayNumber(result.number), style = CgTheme.type.number, color = CgTheme.colors.ink2)
+            Spacer(Modifier.height(18.dp))
+            // At a large font the two counts stack.
+            FlowRow(modifier = Modifier.fillMaxWidth(), maxItemsInEachRow = if (isLargeFont()) 1 else 2) {
+                Column(modifier = Modifier.weight(1f)) {
+                    CgLabel("Confidence")
+                    Text(result.confidence.screenLabel(), style = CgTheme.type.number, color = CgTheme.colors.ink)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    val spam = result.spamScore >= SpamPolicy.SPAM_THRESHOLD
+                    CgLabel("Spam score")
+                    Text(
+                        text = "${result.spamScore} / 100",
+                        style = CgTheme.type.number,
+                        color = if (spam) CgTheme.colors.danger else CgTheme.colors.ink,
+                    )
+                }
             }
+            Spacer(Modifier.height(12.dp))
+            ScoreBar(score = result.spamScore)
         }
-        Spacer(Modifier.height(12.dp))
-        ScoreBar(score = result.spamScore)
     }
 }
 
-/** 3 x 4 graphite keys, red backspace (long press clears), and the bottom row of recents, call and contacts. */
+/** 3 x 4 keys, backspace (long press clears), and the bottom row of recents, call and contacts. */
 @Composable
 private fun DialPad(
     onKey: (String) -> Unit,
@@ -452,19 +447,24 @@ private fun DialPad(
         KeyRow {
             DialKey("#", "*", outlined = true, onClick = { onKey("#") }, onLongClick = { onKey("*") })
             DialKey("0", "+", onClick = { onKey("0") }, onLongClick = { onKey("+") })
-            RoundKey(onClick = onBackspace, onLongClick = onClear, size = 72.dp, containerColor = CgColors.Red) {
+            RoundKey(
+                onClick = onBackspace,
+                onLongClick = onClear,
+                size = 72.dp,
+                containerColor = CgTheme.colors.dangerWash,
+            ) {
                 Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Backspace")
             }
         }
         KeyRow {
             RoundKey(onClick = onRecents, size = 72.dp, containerColor = Color.Transparent) {
-                Icon(Icons.Filled.History, contentDescription = "Recents", tint = CgColors.White)
+                Icon(Icons.Filled.History, contentDescription = "Recents")
             }
-            RoundKey(onClick = onCall, size = 76.dp, containerColor = CgColors.White, contentColor = CgColors.Black) {
+            RoundKey(onClick = onCall, size = 76.dp, containerColor = CgTheme.colors.primary) {
                 Icon(Icons.Filled.Call, contentDescription = "Call")
             }
             RoundKey(onClick = onContacts, size = 72.dp, containerColor = Color.Transparent) {
-                Icon(Icons.Filled.Contacts, contentDescription = "Contacts", tint = CgColors.White)
+                Icon(Icons.Filled.Contacts, contentDescription = "Contacts")
             }
         }
     }
@@ -485,29 +485,24 @@ private fun KeyRow(content: @Composable RowScope.() -> Unit) {
 private fun DialKey(
     digit: String,
     letters: String = "",
-    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    icon: ImageVector? = null,
     outlined: Boolean = false,
     onClick: () -> Unit,
     onLongClick: (() -> Unit)? = null,
 ) {
     RoundKey(onClick = onClick, size = 72.dp, outlined = outlined, onLongClick = onLongClick) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = digit,
-                style = TextStyle(fontFamily = DotFont, fontWeight = FontWeight.Bold, fontSize = 30.sp, lineHeight = 32.sp),
-                color = CgColors.White,
-            )
-            when {
-                icon != null -> {
-                    Icon(icon, contentDescription = null, tint = CgColors.TextDim, modifier = Modifier.size(12.dp))
-                }
+        FontScaleCap(SMALL_FONT_CAP) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(text = digit, style = CgTheme.type.keyDigit, color = CgTheme.colors.ink)
+                when {
+                    icon != null -> {
+                        val tint = CgTheme.colors.ink2
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(12.dp))
+                    }
 
-                letters.isNotEmpty() -> {
-                    Text(
-                        text = letters,
-                        style = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Normal, fontSize = 8.sp, letterSpacing = 1.5.sp),
-                        color = CgColors.TextDim,
-                    )
+                    letters.isNotEmpty() -> {
+                        Text(text = letters, style = CgTheme.type.keyLetters, color = CgTheme.colors.ink2)
+                    }
                 }
             }
         }
