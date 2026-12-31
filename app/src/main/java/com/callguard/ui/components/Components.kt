@@ -57,6 +57,8 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
@@ -377,7 +379,7 @@ private fun TopBarText(
         text = title,
         style = CgTheme.type.titleL,
         color = CgTheme.colors.ink,
-        maxLines = if (isLargeFont()) 2 else 1,
+        maxLines = 2,
         overflow = TextOverflow.Ellipsis,
     )
     if (subtitle != null) {
@@ -810,6 +812,8 @@ fun SearchField(
     hint: String,
     modifier: Modifier = Modifier,
     icon: ImageVector? = Icons.Filled.Search,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val colors = CgTheme.colors
@@ -818,6 +822,8 @@ fun SearchField(
         onValueChange = onValueChange,
         modifier = modifier.fillMaxWidth(),
         singleLine = true,
+        keyboardOptions = keyboardOptions,
+        keyboardActions = keyboardActions,
         textStyle = CgTheme.type.body.copy(color = colors.ink),
         cursorBrush = SolidColor(colors.spark),
         decorationBox = { field ->
