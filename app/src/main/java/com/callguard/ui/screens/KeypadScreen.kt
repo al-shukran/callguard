@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,6 +64,7 @@ import com.callguard.identity.Confidence
 import com.callguard.identity.SourceKind
 import com.callguard.identity.hasReadContacts
 import com.callguard.spam.SpamPolicy
+import com.callguard.ui.call.scrollWhenUnder
 import com.callguard.ui.components.ButtonKind
 import com.callguard.ui.components.ButtonTone
 import com.callguard.ui.components.CgButton
@@ -189,7 +191,18 @@ fun KeypadScreen(
         digits = ""
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    // Where the keys do not fit, as in landscape, the whole tab scrolls. Above the number there is then room for one
+    // suggestion, or for the lookup card.
+    val roomAboveKeys = if (card == null) SUGGESTION_ROOM else LOOKUP_ROOM
+    val scroll = rememberScrollState()
+    // The card opens above the number, so a tab that was scrolled to the keys goes back up to show it.
+    LaunchedEffect(card) { if (card != null) scroll.animateScrollTo(0) }
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .scrollWhenUnder(KEYS_HEIGHT, scroll, height = KEYS_HEIGHT + roomAboveKeys),
+    ) {
         Box(
             modifier =
                 Modifier
@@ -270,6 +283,11 @@ fun KeypadScreen(
 }
 
 private const val MAX_DIGITS = 15
+
+/** The typed number, its two buttons, the keys and the space around them. */
+private val KEYS_HEIGHT = 526.dp
+private val SUGGESTION_ROOM = 72.dp
+private val LOOKUP_ROOM = 216.dp
 
 /**
  * Keypad text for the typed digits: +91 national digits, or a number entered with its own plus sign. A code that starts

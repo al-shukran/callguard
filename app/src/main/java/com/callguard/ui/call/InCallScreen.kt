@@ -95,9 +95,6 @@ private const val SAVED_CONTACT = "Saved contact"
 /** The room that Answer without rings and Decline need under the caller, so that neither needs a scroll. */
 private val ANSWER_AND_DECLINE_HEIGHT = 232.dp
 
-/** A screen with less height than this inside the system bars is short: no avatar, and less space. */
-private val SHORT_SCREEN_HEIGHT = 480.dp
-
 /** A short screen at least this wide has the keys, or End call, beside the rest. */
 private val SIDE_BY_SIDE_WIDTH = 560.dp
 
@@ -400,7 +397,11 @@ private fun KeypadButtons(
     val endCall = @Composable { CallPill("End call") { actions.hangUp(call.id) } }
     if (inARow) {
         FontScaleCap(SMALL_FONT_CAP) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 // The weight gives End call its room first.
                 hide(Modifier.weight(1f, fill = false))
                 endCall()
