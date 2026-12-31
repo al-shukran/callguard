@@ -1,5 +1,6 @@
 package com.callguard.screening
 
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -16,6 +17,9 @@ import com.callguard.ui.label
 
 /** Channel for the caller ID card. Heads-up but silent: the ringtone already announces the call. */
 const val CHANNEL_CALLER_ID = "caller_id"
+
+/** Channel for the caller ID card while it is on screen. Low importance: no heads-up popup covers the card. */
+const val CHANNEL_CALLER_ID_QUIET = "caller_id_quiet"
 
 /** Channel for notices about rejected calls. Low importance: no sound and no pop-up. */
 const val CHANNEL_BLOCKED = "blocked"
@@ -48,7 +52,7 @@ fun callerCardText(
 
 /**
  * Posts the caller ID card for answered calls and a notice for rejected ones. Nothing is posted while notifications are off
- * for the app. Both channels are created before a post, which is harmless when they already exist.
+ * for the app. All channels are created before a post, which is harmless when they already exist.
  */
 class CallerIdNotifier(
     private val context: Context,
@@ -60,6 +64,9 @@ class CallerIdNotifier(
         decision: ScreeningDecision,
     ) {
         val text = callerCardText(identity, spam)
+        val overlay = OverlayCard.canShow(context)
+        // With the card on screen, a heads-up popup would cover it. The notification stays in the shade.
+        val channel = if (overlay && !isKeyguardLocked()) CHANNEL_CALLER_ID_QUIET else CHANNEL_CALLER_ID
         val open =
             PendingIntent.getActivity(
                 context,
@@ -72,7 +79,7 @@ class CallerIdNotifier(
             )
         val card =
             Notification
-                .Builder(context, CHANNEL_CALLER_ID)
+                .Builder(context, channel)
                 .setSmallIcon(android.R.drawable.sym_call_incoming)
                 .setContentTitle(text.title)
                 .setContentText(text.text)
@@ -82,7 +89,7 @@ class CallerIdNotifier(
                 .build()
         post(cardId(number), card)
         // The overlay needs "display over other apps". Without it, OverlayCard would post a second notification instead.
-        if (OverlayCard.canShow(context)) {
+        if (overlay) {
             OverlayCard.show(
                 context,
                 name = text.title,
@@ -134,10 +141,23 @@ class CallerIdNotifier(
             },
         )
         manager.createNotificationChannel(
+            NotificationChannel(CHANNEL_CALLER_ID_QUIET, "Caller card", NotificationManager.IMPORTANCE_LOW).apply {
+                description = "Caller name card while it is on screen. No heads-up popup covers it."
+                setSound(null, null)
+                enableVibration(false)
+            },
+        )
+        manager.createNotificationChannel(
             NotificationChannel(CHANNEL_BLOCKED, "Blocked calls", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Calls CallGuard rejected"
             },
         )
+    }
+
+    /** True while the lock screen is up. When the state is unknown, the card keeps its heads-up popup. */
+    private fun isKeyguardLocked(): Boolean {
+        val keyguard = context.getSystemService(KeyguardManager::class.java) ?: return true
+        return keyguard.isKeyguardLocked
     }
 
     private fun cardId(number: PhoneNumber): Int = "card:${number.e164}".hashCode()
