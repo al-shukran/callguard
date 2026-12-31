@@ -18,25 +18,25 @@ class MessagesEmptyLabelTest {
 
     @Test
     fun aSearchWithNoHitsSaysSo() {
-        assertEquals("NO MATCHES", emptyListLabel(loaded = true, visibleRows = 0, query = "zzz", quiet = false))
+        assertEquals("No matches", emptyListLabel(loaded = true, visibleRows = 0, query = "zzz", quiet = false))
     }
 
     @Test
     fun aFilterThatHidesEveryRowSaysNoMatches() {
         assertEquals(
-            "NO MATCHES",
+            "No matches",
             emptyListLabel(loaded = true, visibleRows = 0, query = "", quiet = false, filtered = true),
         )
     }
 
     @Test
     fun aBlankSearchCountsAsNoSearch() {
-        assertEquals("NO TEXTS YET", emptyListLabel(loaded = true, visibleRows = 0, query = "   ", quiet = false))
+        assertEquals("No texts yet", emptyListLabel(loaded = true, visibleRows = 0, query = "   ", quiet = false))
     }
 
     @Test
     fun theQuietInboxAndTheInboxSayTheirOwnWords() {
-        assertEquals("NO SPAM", emptyListLabel(loaded = true, visibleRows = 0, query = "", quiet = true))
-        assertEquals("NO TEXTS YET", emptyListLabel(loaded = true, visibleRows = 0, query = "", quiet = false))
+        assertEquals("No spam", emptyListLabel(loaded = true, visibleRows = 0, query = "", quiet = true))
+        assertEquals("No texts yet", emptyListLabel(loaded = true, visibleRows = 0, query = "", quiet = false))
     }
 }
