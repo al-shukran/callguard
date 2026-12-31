@@ -269,9 +269,12 @@ private fun typedDisplay(digits: String): String =
         else -> "+91 " + digits.chunked(5).joinToString(" ")
     }
 
-/** The keypad text for a number handed in by a dial link: national digits for India, the full number otherwise. */
+/**
+ * The keypad text for a number handed in by a dial link: national digits for India, the full number otherwise.
+ * Text that is not a number keeps its digits, `*`, `#` and `+`.
+ */
 private fun dialDigitsFor(raw: String): String {
-    val e164 = PhoneNumbers.normalize(raw)?.e164 ?: return raw.filter { it.isDigit() }
+    val e164 = PhoneNumbers.normalize(raw)?.e164 ?: return raw.filter { it.isDigit() || it in "*#+" }
     return if (e164.startsWith("+91")) e164.removePrefix("+91") else e164
 }
 
