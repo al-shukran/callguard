@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -56,6 +57,7 @@ import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.callguard.call.AudioRoute
@@ -92,6 +94,20 @@ private const val SAVED_CONTACT = "Saved contact"
 
 /** The room that Answer without rings and Decline need under the caller, so that neither needs a scroll. */
 private val ANSWER_AND_DECLINE_HEIGHT = 232.dp
+
+/** A screen with less height than this inside the system bars is short: no avatar, and less space. */
+private val SHORT_SCREEN_HEIGHT = 480.dp
+
+/** A short screen at least this wide has the keys, or End call, beside the rest. */
+private val SIDE_BY_SIDE_WIDTH = 560.dp
+
+/** The keys of a short screen get smaller with its height, down to the smallest size that is easy to press. */
+private val SHORT_KEY_SIZES = 48.dp..64.dp
+private val SHORT_KEY_GAP = DpSize(16.dp, 8.dp)
+
+/** The height that the keys of a short screen leave free, when they are beside the rest and when they are not. */
+private val FREE_BESIDE_KEYS = 40.dp
+private val FREE_AROUND_KEYS = 200.dp
 
 /** The height of Answer with its rings and label. */
 private val RINGS_HEIGHT = 232.dp
@@ -160,16 +176,36 @@ private fun RingingContent(
 ) {
     val large = isLargeFont()
     BoxWithConstraints(Modifier.fillMaxSize().background(ringingBackground(call.spam)).systemBarsPadding()) {
+        val short = maxHeight < SHORT_SCREEN_HEIGHT
         val callerHeight = (maxHeight - ANSWER_AND_DECLINE_HEIGHT).coerceAtLeast(0.dp)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            RingingCaller(call, Modifier.heightIn(max = callerHeight))
-            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                AnswerButton(rings = !large && maxHeight >= RINGS_HEIGHT) { actions.answer(call.id) }
+            if (short) {
+                RingingCaller(call, Modifier.weight(1f), short = true)
+                DeclineAndAnswer(call, actions)
+                Spacer(Modifier.height(8.dp))
+            } else {
+                RingingCaller(call, Modifier.heightIn(max = callerHeight))
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AnswerButton(rings = !large && maxHeight >= RINGS_HEIGHT) { actions.answer(call.id) }
+                }
+                Spacer(Modifier.height(16.dp))
+                CallPill("Decline") { actions.decline(call.id) }
+                Spacer(Modifier.height(28.dp))
             }
-            Spacer(Modifier.height(16.dp))
-            CallPill("Decline") { actions.decline(call.id) }
-            Spacer(Modifier.height(28.dp))
         }
+    }
+}
+
+/** The two buttons of a short screen, side by side. Answer has no rings. */
+@Composable
+private fun DeclineAndAnswer(
+    call: CallState,
+    actions: InCallActions,
+) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        // Level with the middle of the 88 dp Answer key.
+        Box(Modifier.padding(top = 12.dp)) { CallPill("Decline") { actions.decline(call.id) } }
+        AnswerButton(rings = false) { actions.answer(call.id) }
     }
 }
 
@@ -191,22 +227,23 @@ private fun ringingBackground(spam: Boolean): Brush {
 private fun RingingCaller(
     call: CallState,
     modifier: Modifier,
+    short: Boolean = false,
 ) {
     val name = call.knownName() ?: if (call.hidden) "Private Number" else "Unknown Caller"
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(if (short) 8.dp else 28.dp))
         CgLabel(sourceWords(call))
-        Spacer(Modifier.height(48.dp))
+        Spacer(Modifier.height(if (short) 8.dp else 48.dp))
         // The first word has its own line, so that a name reads on two lines.
-        CallerName(name.trim().replaceFirst(" ", "\n"), lines = 3)
+        CallerName(name.trim().replaceFirst(" ", "\n"), lines = if (short) 2 else 3)
         if (!call.hidden) {
             Spacer(Modifier.height(8.dp))
             NumberLine(call.displayNumber)
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(if (short) 8.dp else 12.dp))
         RingingTag(call)
     }
 }
@@ -255,32 +292,10 @@ private fun ActiveContent(
     var typed by remember(call.id) { mutableStateOf("") }
     BackHandler(enabled = moreShown) { moreShown = false }
     Box(Modifier.fillMaxSize().background(CgTheme.colors.paper)) {
-        Column(Modifier.fillMaxSize().systemBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (keypadShown) {
-                AboveKeypad(call, typed, Modifier.weight(1f))
-                DialPad(
-                    onPress = {
-                        typed += it
-                        actions.playDtmf(call.id, it)
-                    },
-                    onRelease = { actions.stopDtmf(call.id) },
-                )
-                Spacer(Modifier.height(16.dp))
-                CgButton(
-                    text = "Hide keypad",
-                    onClick = { keypadShown = false },
-                    kind = ButtonKind.TEXT,
-                    tone = ButtonTone.QUIET,
-                    icon = Icons.Filled.Dialpad,
-                )
-                Spacer(Modifier.height(8.dp))
-            } else {
-                CallerDetails(call, Modifier.weight(1f))
-                CallControls(call, actions, onKeypad = { keypadShown = true }, onMore = { moreShown = true })
-                Spacer(Modifier.height(36.dp))
-            }
-            CallPill("End call") { actions.hangUp(call.id) }
-            Spacer(Modifier.height(28.dp))
+        if (keypadShown) {
+            KeypadContent(call, typed, actions, onType = { typed += it }, onHide = { keypadShown = false })
+        } else {
+            ControlsContent(call, actions, onKeypad = { keypadShown = true }, onMore = { moreShown = true })
         }
         SheetOverlay(open = moreShown, onDismiss = { moreShown = false }) {
             MoreSheet(call, actions, onPick = { moreShown = false })
@@ -288,10 +303,124 @@ private fun ActiveContent(
     }
 }
 
-/** The caller and the call's status. At a large font there is no avatar. It scrolls when it has too little room. */
+/** The caller, the four controls and End call. A short and wide screen has End call beside the controls. */
+@Composable
+private fun ControlsContent(
+    call: CallState,
+    actions: InCallActions,
+    onKeypad: () -> Unit,
+    onMore: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+        val short = maxHeight < SHORT_SCREEN_HEIGHT
+        val beside = short && maxWidth >= SIDE_BY_SIDE_WIDTH
+        val endCall = @Composable { CallPill("End call") { actions.hangUp(call.id) } }
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            CallerDetails(call, short, Modifier.weight(1f))
+            if (beside) {
+                Row(Modifier.padding(end = 20.dp)) {
+                    CallControls(call, actions, onKeypad, onMore, Modifier.weight(1f))
+                    // Level with the middle of the 72 dp controls.
+                    Box(Modifier.padding(top = 4.dp)) { endCall() }
+                }
+                Spacer(Modifier.height(8.dp))
+            } else {
+                CallControls(call, actions, onKeypad, onMore)
+                Spacer(Modifier.height(if (short) 8.dp else 36.dp))
+                endCall()
+                Spacer(Modifier.height(if (short) 8.dp else 28.dp))
+            }
+        }
+    }
+}
+
+/**
+ * The typed digits, the keys, Hide keypad and End call. A short and wide screen has the keys beside the rest. A short
+ * and narrow one has the two buttons side by side under the keys.
+ */
+@Composable
+private fun KeypadContent(
+    call: CallState,
+    typed: String,
+    actions: InCallActions,
+    onType: (Char) -> Unit,
+    onHide: () -> Unit,
+) {
+    BoxWithConstraints(Modifier.fillMaxSize().systemBarsPadding()) {
+        val short = maxHeight < SHORT_SCREEN_HEIGHT
+        val beside = short && maxWidth >= SIDE_BY_SIDE_WIDTH
+        val free = if (beside) FREE_BESIDE_KEYS else FREE_AROUND_KEYS
+        val keySize = if (short) ((maxHeight - free) / 4).coerceIn(SHORT_KEY_SIZES) else 68.dp
+        val keys = @Composable {
+            DialPad(
+                onPress = {
+                    onType(it)
+                    actions.playDtmf(call.id, it)
+                },
+                keySize = keySize,
+                gap = if (short) SHORT_KEY_GAP else KEY_GAP,
+                onRelease = { actions.stopDtmf(call.id) },
+            )
+        }
+        Row(Modifier.fillMaxSize()) {
+            Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                AboveKeypad(call, typed, Modifier.weight(1f), short)
+                if (!beside) {
+                    keys()
+                    Spacer(Modifier.height(if (short) 8.dp else 16.dp))
+                }
+                KeypadButtons(call, actions, onHide, inARow = short && !beside)
+                Spacer(Modifier.height(if (short) 8.dp else 28.dp))
+            }
+            if (beside) {
+                Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.Center) { keys() }
+            }
+        }
+    }
+}
+
+/** Hide keypad and End call, one above the other, or [inARow] where there is no height for that. */
+@Composable
+private fun KeypadButtons(
+    call: CallState,
+    actions: InCallActions,
+    onHide: () -> Unit,
+    inARow: Boolean,
+) {
+    val hide = @Composable { modifier: Modifier ->
+        CgButton(
+            text = "Hide keypad",
+            onClick = onHide,
+            modifier = modifier,
+            kind = ButtonKind.TEXT,
+            tone = ButtonTone.QUIET,
+            icon = Icons.Filled.Dialpad,
+        )
+    }
+    val endCall = @Composable { CallPill("End call") { actions.hangUp(call.id) } }
+    if (inARow) {
+        FontScaleCap(SMALL_FONT_CAP) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The weight gives End call its room first.
+                hide(Modifier.weight(1f, fill = false))
+                endCall()
+            }
+        }
+    } else {
+        hide(Modifier)
+        Spacer(Modifier.height(8.dp))
+        endCall()
+    }
+}
+
+/**
+ * The caller and the call's status. At a large font and on a [short] screen there is no avatar. It scrolls when it has
+ * too little room.
+ */
 @Composable
 private fun CallerDetails(
     call: CallState,
+    short: Boolean,
     modifier: Modifier,
 ) {
     val name = call.knownName()
@@ -300,17 +429,25 @@ private fun CallerDetails(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        if (isLargeFont()) {
-            Spacer(Modifier.height(24.dp))
-        } else {
-            Spacer(Modifier.height(44.dp))
-            PillAvatar(initialsOf(name), size = 96.dp, dashed = name == null)
-            Spacer(Modifier.height(20.dp))
+        when {
+            short -> {
+                Spacer(Modifier.height(8.dp))
+            }
+
+            isLargeFont() -> {
+                Spacer(Modifier.height(24.dp))
+            }
+
+            else -> {
+                Spacer(Modifier.height(44.dp))
+                PillAvatar(initialsOf(name), size = 96.dp, dashed = name == null)
+                Spacer(Modifier.height(20.dp))
+            }
         }
-        CallerIdentity(call)
-        Spacer(Modifier.height(12.dp))
+        CallerIdentity(call, nameLines = if (short) 1 else 2)
+        Spacer(Modifier.height(if (short) 8.dp else 12.dp))
         SourceTag(call, large = true)
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(if (short) 12.dp else 32.dp))
         StatusWord(call.phase, timed = elapsed != null)
         if (elapsed != null) {
             Spacer(Modifier.height(4.dp))
@@ -321,7 +458,10 @@ private fun CallerDetails(
 
 /** The name and the number. Without a name it is the number alone, or words for a hidden number. */
 @Composable
-private fun CallerIdentity(call: CallState) {
+private fun CallerIdentity(
+    call: CallState,
+    nameLines: Int,
+) {
     val name = call.knownName()
     if (name == null && !call.hidden) {
         FontScaleCap(TITLE_FONT_CAP) {
@@ -333,7 +473,7 @@ private fun CallerIdentity(call: CallState) {
             )
         }
     } else {
-        CallerName(callerTitle(call), lines = 2)
+        CallerName(callerTitle(call), lines = nameLines)
         if (!call.hidden) {
             Spacer(Modifier.height(8.dp))
             NumberLine(call.displayNumber)
@@ -425,25 +565,29 @@ private fun StatusWord(
     }
 }
 
-/** A small header and the typed digits, which sit between the header and the keys. It scrolls when it has to. */
+/**
+ * A small header and the typed digits, which sit between the header and the keys. It scrolls when it has to. On a
+ * [short] screen it has no avatar and starts at its end, so that the typed digits show.
+ */
 @Composable
 private fun AboveKeypad(
     call: CallState,
     typed: String,
     modifier: Modifier,
+    short: Boolean,
 ) {
     BoxWithConstraints(modifier.fillMaxWidth()) {
         Column(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(rememberScrollState(), reverseScrolling = short)
                     .heightIn(min = maxHeight)
                     .padding(horizontal = 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            CallerHeader(call)
+            CallerHeader(call, avatar = !short && !isLargeFont())
             FontScaleCap(TITLE_FONT_CAP) {
                 Text(typed, style = CgTheme.type.numberL, color = CgTheme.colors.ink, textAlign = TextAlign.Center)
             }
@@ -453,11 +597,14 @@ private fun AboveKeypad(
 }
 
 @Composable
-private fun CallerHeader(call: CallState) {
+private fun CallerHeader(
+    call: CallState,
+    avatar: Boolean,
+) {
     val name = call.knownName()
     val elapsed = elapsedTime(call)
     Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (!isLargeFont()) PillAvatar(initialsOf(name), dashed = name == null)
+        if (avatar) PillAvatar(initialsOf(name), dashed = name == null)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             FontScaleCap(TITLE_FONT_CAP) {
                 Text(callerTitle(call), style = CgTheme.type.titleL, color = CgTheme.colors.ink)
@@ -480,9 +627,10 @@ private fun CallControls(
     actions: InCallActions,
     onKeypad: () -> Unit,
     onMore: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val speaker = call.route == AudioRoute.SPEAKER
-    Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         val place = Modifier.weight(1f)
         RoundAction(
             action =
