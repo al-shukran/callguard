@@ -9,7 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
@@ -140,6 +142,8 @@ private fun screenExit(route: String?): ExitTransition {
  * The app starts on Keypad when it holds the dialer role, otherwise on Guard.
  * The incoming-call, conversation and compose routes are full-bleed and hide the bar.
  * The Scaffold passes top and bottom insets to the tab screens through its padding.
+ * The window does not resize for the keyboard (adjustNothing in the manifest), so the screens give it its part here and
+ * nowhere else. The tab bar stays where it is, under the keyboard.
  * [request] is a screen to open now: a conversation, an incoming call or the keypad, from MainActivity.
  */
 @Composable
@@ -190,10 +194,12 @@ fun AppNav(request: OpenRequest? = null) {
             }
         },
     ) { innerPadding ->
+        val tabArea = Modifier.padding(innerPadding).consumeWindowInsets(innerPadding)
+        val area = if (fullBleed) Modifier.fillMaxSize() else tabArea
         NavHost(
             navController = nav,
             startDestination = start,
-            modifier = if (fullBleed) Modifier.fillMaxSize() else Modifier.padding(innerPadding),
+            modifier = area.imePadding(),
             enterTransition = { screenEnter(targetState.destination.route) },
             exitTransition = { fadeOut(tween(fadeMillis(targetState.destination.route, FORWARD_MS))) },
             popEnterTransition = { fadeIn(tween(fadeMillis(initialState.destination.route, BACK_MS))) },

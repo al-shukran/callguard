@@ -120,6 +120,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
+import com.callguard.ui.call.keyboardLeavesLittleRoom
 import com.callguard.ui.theme.CgColors
 import com.callguard.ui.theme.CgTheme
 import kotlin.math.min
@@ -626,6 +627,8 @@ fun CgFab(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // With little room over the keyboard it would lie over the field.
+    if (keyboardLeavesLittleRoom()) return
     RoundKey(
         onClick = onClick,
         modifier = modifier.padding(end = CgGutter, bottom = 16.dp),
@@ -1330,7 +1333,8 @@ fun CgDialog(
                     .drawBehind { drawRect(scrim, alpha = progress.value) }
                     .pointerInput(Unit) { detectTapGestures { dismiss() } }
                     .safeDrawingPadding()
-                    .padding(24.dp),
+                    // The margin shrinks with little room over the keyboard, so a field in the card shows whole.
+                    .padding(horizontal = 24.dp, vertical = if (keyboardLeavesLittleRoom()) 4.dp else 24.dp),
             contentAlignment = Alignment.Center,
         ) {
             val grow =

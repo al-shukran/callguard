@@ -44,6 +44,7 @@ import com.callguard.CallGuardApp
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
 import com.callguard.ui.call.SHORT_TAB_HEIGHT
+import com.callguard.ui.call.headerScrollsWithRows
 import com.callguard.ui.components.ButtonKind
 import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgDialog
@@ -105,8 +106,9 @@ fun ListsScreen(onBack: () -> Unit = {}) {
                 n.contains(query, ignoreCase = true)
         }
 
-    val header: @Composable () -> Unit = {
+    val header: @Composable (Boolean) -> Unit = { compact ->
         LstHeader(
+            compact = compact,
             kind = kind,
             allowCount = allowList.size,
             blockCount = blockList.size,
@@ -125,15 +127,17 @@ fun ListsScreen(onBack: () -> Unit = {}) {
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // At a large font or on a short screen the header leaves no room for the rows, so it scrolls with them.
-        val headerScrolls = large || maxHeight < SHORT_TAB_HEIGHT
+        val short = maxHeight < SHORT_TAB_HEIGHT
+        val headerScrolls = headerScrollsWithRows(short) || large
         Column(Modifier.fillMaxSize()) {
-            if (!headerScrolls) header()
+            // A header that stays gives way to the keyboard by leaving out its title and counts.
+            if (!headerScrolls) header(short)
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = CgFabListPadding),
             ) {
                 // An Int key: the rows are keyed by their String, so no sender ID can take it.
-                if (headerScrolls) item(key = 0) { header() }
+                if (headerScrolls) item(key = 0) { header(false) }
                 if (visible.isEmpty()) {
                     item { EmptyState("Nothing here") }
                 }
@@ -177,6 +181,7 @@ fun ListsScreen(onBack: () -> Unit = {}) {
 
 @Composable
 private fun LstHeader(
+    compact: Boolean,
     kind: LstKind,
     allowCount: Int,
     blockCount: Int,
@@ -195,18 +200,20 @@ private fun LstHeader(
             onClick = onBack,
             modifier = Modifier.padding(start = 8.dp, top = 12.dp),
         )
-        FontScaleCap(TITLE_FONT_CAP) { DotHeading("Lists", gutter) }
-        Spacer(Modifier.height(12.dp))
+        if (!compact) {
+            FontScaleCap(TITLE_FONT_CAP) { DotHeading("Lists", gutter) }
+            Spacer(Modifier.height(12.dp))
+        }
         SegmentedControl(
             options = listOf("${LstKind.ALLOW.label} · $allowCount", "${LstKind.BLOCK.label} · $blockCount"),
             selected = kind.ordinal,
             onSelect = { onKind(LstKind.entries[it]) },
             modifier = gutter,
         )
-        SectionLetter(kind.caption)
+        if (compact) Spacer(Modifier.height(8.dp)) else SectionLetter(kind.caption)
         SearchField(value = query, onValueChange = onQuery, hint = "Search name or number", modifier = gutter)
         Spacer(Modifier.height(8.dp))
-        Text("Total $total", gutter, style = CgTheme.type.label, color = CgTheme.colors.ink2)
+        if (!compact) Text("Total $total", gutter, style = CgTheme.type.label, color = CgTheme.colors.ink2)
         if (note != null) {
             Spacer(Modifier.height(12.dp))
             Text(note, gutter, style = CgTheme.type.small, color = CgTheme.colors.ink2)
