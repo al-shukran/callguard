@@ -124,10 +124,10 @@ class AppBridgeListener : NotificationListenerService() {
         return false
     }
 
-    /** "WhatsApp VIDEO CALL" style caption for the card. Not read from the title: it can hold a profile name. */
+    /** "WhatsApp video call" style caption for the card. Not read from the title: it can hold a profile name. */
     private fun subtitleFor(note: Note): String {
         val app = APP_LABELS[note.pkg] ?: note.pkg.substringAfterLast('.')
-        val kind = if (BridgeParser.isVideoCall(listOf(note.text, note.bigText))) "VIDEO CALL" else "CALL"
+        val kind = if (BridgeParser.isVideoCall(listOf(note.text, note.bigText))) "video call" else "call"
         return "$app $kind"
     }
 

@@ -24,6 +24,9 @@ const val CHANNEL_CALLER_ID_QUIET = "caller_id_quiet"
 /** Channel for notices about rejected calls. Low importance: no sound and no pop-up. */
 const val CHANNEL_BLOCKED = "blocked"
 
+/** The name of a caller with no name. */
+const val UNKNOWN_CALLER = "Unknown Caller"
+
 /** Intent extra holding the E.164 number whose incoming-call screen MainActivity should open. */
 const val EXTRA_INCOMING_NUMBER = "incoming_number"
 
@@ -37,8 +40,8 @@ data class CardText(
 )
 
 /**
- * Card wording. The title is the name, or UNKNOWN. The text is the formatted number, the source and the confidence,
- * with the spam score appended when the number is likely spam.
+ * Card wording. The title is the name, or [UNKNOWN_CALLER]. The text is the formatted number, the source and the
+ * confidence, with the spam score appended when the number is likely spam.
  */
 fun callerCardText(
     identity: ResolutionResult,
@@ -47,7 +50,7 @@ fun callerCardText(
     val parts = mutableListOf(displayNumber(identity.number.e164), identity.source.label())
     if (identity.isKnown) parts += identity.confidence.name
     if (spam.isSpam) parts += "LIKELY SPAM · ${spam.score}"
-    return CardText(title = identity.name ?: "UNKNOWN", text = parts.joinToString(" · "))
+    return CardText(title = identity.name ?: UNKNOWN_CALLER, text = parts.joinToString(" · "))
 }
 
 /**
@@ -92,7 +95,7 @@ class CallerIdNotifier(
         if (overlay) {
             OverlayCard.show(
                 context,
-                name = text.title,
+                name = identity.name,
                 number = number.e164,
                 subtitle = if (decision == ScreeningDecision.SILENCE) "Silenced call" else "Incoming call",
                 spam = spam.isSpam,

@@ -154,10 +154,10 @@ class IncomingCallScreenTest {
         show(number = null)
 
         compose.onNodeWithText("Show Bridge Card").performClick()
-        compose.onNodeWithText("PRIYA SHARMA").assertIsDisplayed()
+        compose.onNodeWithText("Priya Sharma").assertIsDisplayed()
 
         compose.onNodeWithText("Hide Bridge Card").performClick()
-        compose.onNodeWithText("PRIYA SHARMA").assertDoesNotExist()
+        compose.onNodeWithText("Priya Sharma").assertDoesNotExist()
         assertEquals(0, dismissed)
     }
 
