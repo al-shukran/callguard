@@ -163,8 +163,8 @@ fun ListsScreen(onBack: () -> Unit = {}) {
                 val moved = number.e164 in fromList
                 if (target == LstKind.ALLOW) graph.settingsStore.allow(number) else graph.settingsStore.block(number)
                 val label = displayNumber(number.e164)
-                note =
-                    if (moved) "Moved $label from ${from.label} to ${target.label}" else "Added $label to ${target.label}"
+                val to = target.label
+                note = if (moved) "Moved $label from ${from.label} to $to" else "Added $label to $to"
                 kind = target
                 showAdd = false
             },
