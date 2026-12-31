@@ -257,17 +257,24 @@ fun KeypadScreen(
 
 private const val MAX_DIGITS = 15
 
-/** Keypad text for the typed digits: +91 national digits, or a number entered with its own plus sign. */
+/**
+ * Keypad text for the typed digits: +91 national digits, or a number entered with its own plus sign. A code that starts
+ * with * or # is shown as typed.
+ */
 private fun typedDisplay(digits: String): String =
     when {
         digits.isEmpty() -> "+91"
+        digits.startsWith("*") || digits.startsWith("#") -> digits
         digits.startsWith("+") -> "+" + digits.drop(1).chunked(5).joinToString(" ")
         else -> "+91 " + digits.chunked(5).joinToString(" ")
     }
 
-/** The keypad text for a number handed in by a dial link: national digits for India, the full number otherwise. */
+/**
+ * The keypad text for a number handed in by a dial link: national digits for India, the full number otherwise.
+ * Text that is not a number keeps its digits, `*`, `#` and `+`.
+ */
 private fun dialDigitsFor(raw: String): String {
-    val e164 = PhoneNumbers.normalize(raw)?.e164 ?: return raw.filter { it.isDigit() }
+    val e164 = PhoneNumbers.normalize(raw)?.e164 ?: return raw.filter { it.isDigit() || it in "*#+" }
     return if (e164.startsWith("+91")) e164.removePrefix("+91") else e164
 }
 
@@ -443,8 +450,8 @@ private fun DialPad(
             DialKey("9", "WXYZ", onClick = { onKey("9") })
         }
         KeyRow {
-            DialKey("#", "*", outlined = true, onClick = { onKey("#") })
-            DialKey("0", "+", onClick = { onKey("0") })
+            DialKey("#", "*", outlined = true, onClick = { onKey("#") }, onLongClick = { onKey("*") })
+            DialKey("0", "+", onClick = { onKey("0") }, onLongClick = { onKey("+") })
             RoundKey(onClick = onBackspace, onLongClick = onClear, size = 72.dp, containerColor = CgColors.Red) {
                 Icon(Icons.AutoMirrored.Outlined.Backspace, contentDescription = "Backspace")
             }
@@ -473,6 +480,7 @@ private fun KeyRow(content: @Composable RowScope.() -> Unit) {
     )
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun DialKey(
     digit: String,
@@ -480,8 +488,9 @@ private fun DialKey(
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     outlined: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
-    RoundKey(onClick = onClick, size = 72.dp, outlined = outlined) {
+    RoundKey(onClick = onClick, size = 72.dp, outlined = outlined, onLongClick = onLongClick) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
                 text = digit,

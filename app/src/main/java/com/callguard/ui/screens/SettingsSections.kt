@@ -53,6 +53,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.callguard.AppGraph
+import com.callguard.BuildConfig
 import com.callguard.CallGuardApp
 import com.callguard.call.Dialer
 import com.callguard.identity.hasReadContacts
@@ -371,7 +372,7 @@ fun SettingsSections(
 
         Spacer(Modifier.height(36.dp))
         Text(
-            text = "CALLGUARD 0.1.0 · DB v${graph.bundled.version} · INDIA",
+            text = "CALLGUARD ${BuildConfig.VERSION_NAME} · DB v${graph.bundled.version} · INDIA",
             style = CfgSub.copy(letterSpacing = 1.5.sp),
             color = CgColors.TextFaint,
             textAlign = TextAlign.Center,
