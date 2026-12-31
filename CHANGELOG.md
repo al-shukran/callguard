@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-31
+
 ### Changed
 
 - CallGuard has the Clear Air look: warm day and night colours that follow the system, Archivo and JetBrains Mono type, labels in title case or sentence case, and new cards, notifications and app icon.
+- In Messages select mode, a top bar replaces the title, search field and caption. A bottom bar holds Mark read, Block, Delete and More, and each row shows a circle before the avatar (#103).
 
 ### Fixed
 
@@ -16,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - On a short screen, such as a phone in landscape, a long-press sheet scrolls, so its last actions, such as Share and Delete, stay in reach (#158).
 - On a short screen, such as a phone in landscape, the headers of Lists, Contacts and Recents scroll with the rows, so every row can be reached (#160).
 - With the keyboard open, such as in landscape, the field being typed in and its button stay in view, and headers, counters and floating buttons give way (#162).
+- A bottom sheet dims the whole window, including the tab bar and the status bar. Its panel sits at the bottom of the screen, and system Back closes the sheet.
 
 ## [0.3.1] - 2026-12-31
 

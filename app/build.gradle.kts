@@ -13,8 +13,8 @@ android {
         applicationId = "com.callguard"
         minSdk = 29
         targetSdk = 37
-        versionCode = 5
-        versionName = "0.3.1"
+        versionCode = 6
+        versionName = "0.4.0"
     }
 
     // Release signing material never lives in the repo. CI exports the four variables below. When they are absent
