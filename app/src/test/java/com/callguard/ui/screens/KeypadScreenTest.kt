@@ -77,10 +77,33 @@ class KeypadScreenTest {
         compose.onAllNodes(hasText("+91", substring = true)).assertCountEquals(0)
     }
 
-    private fun setKeypad() {
+    @Test
+    fun dialLinkWithStarOrHashShowsTheCodeAsGiven() {
+        setKeypad(initialNumber = "*123#")
+
+        compose.onAllNodes(typedNumber("*123#")).assertCountEquals(1)
+        compose.onAllNodes(hasText("+91", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun dialLinkWithUnreadablePlusNumberKeepsPlus() {
+        setKeypad(initialNumber = "+12")
+
+        compose.onAllNodes(typedNumber("+12")).assertCountEquals(1)
+        compose.onAllNodes(hasText("+91", substring = true)).assertCountEquals(0)
+    }
+
+    @Test
+    fun dialLinkWithIndianNumberShowsNationalDigits() {
+        setKeypad(initialNumber = "+919876501001")
+
+        compose.onAllNodes(typedNumber("+91 98765 01001")).assertCountEquals(1)
+    }
+
+    private fun setKeypad(initialNumber: String? = null) {
         compose.setContent {
             CallGuardTheme {
-                KeypadScreen()
+                KeypadScreen(initialNumber = initialNumber)
             }
         }
     }
