@@ -59,25 +59,25 @@ fun kindsShown(
 /** True when the verdict scores at or above [ClassifierConfig.SPAM_THRESHOLD]. */
 fun isSpamVerdict(verdict: SmsVerdict): Boolean = verdict.spamScore >= ClassifierConfig.SPAM_THRESHOLD
 
-/** The short caps label for a kind, as the filter bar shows it. */
+/** The short label for a kind, as the filter bar shows it. */
 fun kindLabel(kind: SmsKind): String =
     when (kind) {
         SmsKind.OTP -> "OTP"
-        SmsKind.FINANCE -> "BANKS"
-        SmsKind.GOVERNMENT -> "GOVERNMENT"
-        SmsKind.TRANSACTIONAL -> "SERVICE"
-        SmsKind.DELIVERY -> "DELIVERY"
-        SmsKind.PERSONAL -> "PERSONAL"
-        SmsKind.PROMOTIONAL -> "PROMOTIONS"
-        SmsKind.SCAM -> "SCAM"
+        SmsKind.FINANCE -> "Banks"
+        SmsKind.GOVERNMENT -> "Government"
+        SmsKind.TRANSACTIONAL -> "Service"
+        SmsKind.DELIVERY -> "Delivery"
+        SmsKind.PERSONAL -> "Personal"
+        SmsKind.PROMOTIONAL -> "Promotions"
+        SmsKind.SCAM -> "Scam"
     }
 
 /** Scales a spam score from 0 to 1 to the 0 to 100 that a row's caption shows. */
 private const val SCORE_SCALE = 100
 
 /**
- * The faint line under a row's time. The inbox shows the kind only, such as `BANKS`. The spam tab adds the spam
- * score, such as `SCAM · 87`.
+ * The line under a row's time. The inbox shows the kind only, such as `Banks`. The spam tab adds the spam score,
+ * such as `Scam · 87`.
  */
 fun verdictCaption(
     verdict: SmsVerdict,
