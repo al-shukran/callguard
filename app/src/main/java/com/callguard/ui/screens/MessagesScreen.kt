@@ -771,10 +771,7 @@ private fun ConversationRowItem(
         if (selecting) {
             SelectionMark(selected)
         } else {
-            PillAvatar(
-                initials = initialsOf(row.name),
-                ringColor = if (known) CgColors.White else CgColors.TextFaint,
-            )
+            PillAvatar(initials = initialsOf(row.name), dashed = !known)
         }
         Spacer(Modifier.width(14.dp))
         Column(Modifier.weight(1f)) {

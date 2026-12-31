@@ -180,7 +180,7 @@ private fun ActiveContent(
         SourceLine(text = sourceText(call))
         Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PillAvatar(initials = initialsOf(call.name), width = 64.dp, height = 44.dp)
+            PillAvatar(initials = initialsOf(call.name))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(

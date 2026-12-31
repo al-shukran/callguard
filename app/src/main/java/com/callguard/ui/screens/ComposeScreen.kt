@@ -140,7 +140,7 @@ fun ComposeScreen(
                     MonoRow(
                         title = "Send to ${displayNumber(number.e164)}",
                         subtitle = "New number",
-                        leading = { PillAvatar(initials = "#", ringColor = CgColors.TextDim) },
+                        leading = { PillAvatar(initials = "#", dashed = true) },
                         onClick = { onOpenThread(number.e164) },
                     )
                 }
