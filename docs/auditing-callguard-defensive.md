@@ -370,11 +370,11 @@ gh api 'repos/{owner}/{repo}/private-vulnerability-reporting' --jq .enabled
 | Area | Authorization | Input validation | Dependencies and configuration | Scanners and policy | Not checked, and why |
 |---|---|---|---|---|---|
 | Exported entry points | EXP-01, EXP-03, EXP-04, EXP-05 | EXP-02 | EXP-01, REL-08 | REL-06, REL-07, REL-10 | What a hostile app can do on a phone: needs an attack and a device |
-| Screening and filtering | DEC-12 | DEC-01, DEC-02, DEC-07 | DEC-05, DEC-07 | REL-06, REL-07 | Ringing on a real phone and network: needs a device and a live service |
+| Screening and filtering | DEC-03, DEC-04, DEC-10, DEC-12 | DEC-01, DEC-02, DEC-06 to DEC-09, DEC-11 | DEC-05, DEC-07 | REL-06, REL-07 | Ringing on a real phone and network: needs a device and a live service |
 | Spam classifier and parsers | DEC-12 | PAR-01 to PAR-05 | REL-08, REL-09 | REL-06, REL-07 | Input that no test tries: needs an attack |
 | Caller identity | IDN-02 to IDN-05 | IDN-01 | IDN-01 | REL-06, REL-07 | Carrier names and today's WhatsApp notifications: need a live service |
-| Data at rest and export | DAT-05, DAT-08, EXP-05 | DAT-09 | DAT-01, DAT-02, DAT-03 | REL-07, REL-10 | Reading the app's files on a lost or rooted phone: needs a device and an attack |
-| CI, release and signing | REL-05, REL-14, REL-15, REL-16, REL-19 | REL-02, REL-03 | REL-08, REL-09, REL-18 | REL-06, REL-07, REL-10, REL-20 | REL-13 if you cannot download the published APK: needs the live release service |
+| Data at rest and export | DAT-05, DAT-06, DAT-08, EXP-05 | DAT-09 | DAT-01 to DAT-04 | DAT-07, REL-07, REL-10 | Reading the app's files on a lost or rooted phone: needs a device and an attack |
+| CI, release and signing | REL-05, REL-14, REL-15, REL-16, REL-19 | REL-02, REL-03 | REL-04, REL-08, REL-09, REL-11, REL-12, REL-17, REL-18 | REL-01, REL-06, REL-07, REL-10, REL-20 | REL-13 if you cannot download the published APK: needs the live release service |
 
 ## What these checks cannot prove
 
