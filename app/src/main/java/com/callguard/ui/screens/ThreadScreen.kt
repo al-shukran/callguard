@@ -58,6 +58,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -559,6 +560,8 @@ private fun counterLabel(count: SmsCount): String {
 private val LinkOnDark = Color(0xFF7DB7FF)
 private val LinkOnLight = Color(0xFF0B57D0)
 
+@Composable
+@ReadOnlyComposable
 private fun bubbleColor(state: DeliveryState): Color =
     when (state) {
         DeliveryState.RECEIVED -> CgColors.SurfaceHigh
