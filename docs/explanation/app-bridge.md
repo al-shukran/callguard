@@ -36,7 +36,7 @@ Each step has a reason:
 - The log entry is written before the card decision, so an app call with no resolvable name is still recorded. The card is the noisy part, so it is the part that gets suppressed.
 - Deduplication and learning both run on the worker thread, and the map that tracks handled keys is touched only there, which keeps it safe without a lock.
 
-A call is recognized by any of three signals that WhatsApp sets itself: the notification category is `call`, the notification uses the CallStyle template, or the notification carries an action titled answer, accept, decline, reject, or hang up. The category and the template do not depend on the phone's language; the action titles are matched in English only. The text fields never make a notification a call, because a message's text, and in a group its subject, are written by other people. Once a notification is a call, its text decides between VIDEO CALL and CALL on the card. The title is not read for that, because it can hold the caller's profile name.
+A call is recognized by any of three signals that WhatsApp sets itself: the notification category is `call`, the notification uses the CallStyle template, or the notification carries an action titled answer, accept, decline, reject, or hang up. The category and the template do not depend on the phone's language; the action titles are matched in English only. The text fields never make a notification a call, because a message's text, and in a group its subject, are written by other people. Once a notification is a call, its text decides whether the call line on the card says `video call` or `call`, as in `WhatsApp video call`. The title is not read for that, because it can hold the caller's profile name.
 
 A group chat is never treated as a call. Its title is the group subject, which any member can set, so a number in it does not name a caller. A group call notification has no group flag, so the bridge recognizes it by its "Incoming group voice call" or "Incoming group video call" text.
 
@@ -54,7 +54,7 @@ That restriction is the reason the feature is safe to offer with a listener at a
 - A call that produces no notification, or a device where the user has turned off WhatsApp notifications. There is nothing to read.
 - Any app other than WhatsApp and WhatsApp Business. The package check is exact, and the parser is written against WhatsApp's wording.
 - An app that only has WhatsApp's package name. Where WhatsApp is not installed, any app can be installed under its package name. `isGenuineBridgeApp` reads the installed package's signing certificates and accepts only WhatsApp's own (`BRIDGE_SIGNING_CERTS`), so the listener ignores every notification from such an app. The manifest lists both packages under `<queries>`, so the check can see them.
-- Anything after notification access is revoked. The service stops receiving posts and the NOTIFICATION ACCESS row on the Guard tab flips to not granted, with no other warning.
+- Anything after notification access is revoked. The service stops receiving posts and the Notification Access row on the Guard tab flips to `Not granted`, with no other warning.
 - Calls the parser does not recognize. A WhatsApp call notification without the `call` category, without the CallStyle template and without English call actions looks like a message.
 - Group calls. A group notification shows no card and writes no call log entry. The group call text is matched in English only, so on a phone in another language a group call whose subject holds a number can still show a card for that number.
 
@@ -66,7 +66,7 @@ A profile name is the `~ Name` prefix WhatsApp uses for a sender who is not save
 
 The learned name is stored in the cache with origin `app:<package>`, and only for apps the user enabled. A database upgrade from version 1 deletes app-origin entries, because version 1 could learn them from the message text. `learnName` keeps an existing entry unless that entry is itself app-origin or an old `call` (CNAP) entry, so a name learned from a text is never overwritten by a profile name.
 
-`AppProfileSource` reads those entries at rank 5 of the identity chain, and only while `bridgeApps[<package>]` is true and the installed package passes `isGenuineBridgeApp`. A name stored while another app held the package name is therefore not shown. Turning the app off under APP BRIDGE stops its names from being used and leaves the stored entries in place. See [Why CallGuard asks the network for a name first](caller-identity.md) for where that rank sits.
+`AppProfileSource` reads those entries at rank 5 of the identity chain, and only while `bridgeApps[<package>]` is true and the installed package passes `isGenuineBridgeApp`. A name stored while another app held the package name is therefore not shown. Turning the app off under App Bridge stops its names from being used and leaves the stored entries in place. See [Why CallGuard asks the network for a name first](caller-identity.md) for where that rank sits.
 
 ## Why the card is an overlay
 

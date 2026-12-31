@@ -1,34 +1,26 @@
-/* Shared documentation-screenshot styles.
+/* Shared documentation-screenshot styles, in the Clear Air day colours and type.
    Fonts load from the app's own res/font folder (relative from docs/images/src/).
    Canvas is 900x1200; the phone screen box is 396x880, which is exactly the 0.45
    ratio of the 1080x2400 device captures, so object-fit: cover never crops. */
-@font-face { font-family: "Doto CG"; src: url("../../../app/src/main/res/font/doto_black.ttf") format("truetype"); font-weight: 900; font-style: normal; }
-@font-face { font-family: "Doto CG"; src: url("../../../app/src/main/res/font/doto_bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
-@font-face { font-family: "Space Mono CG"; src: url("../../../app/src/main/res/font/space_mono_regular.ttf") format("truetype"); font-weight: 400; font-style: normal; }
-@font-face { font-family: "Space Mono CG"; src: url("../../../app/src/main/res/font/space_mono_bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
+@font-face { font-family: "Archivo CG"; src: url("../../../app/src/main/res/font/archivo_variable.ttf") format("truetype"); font-weight: 100 900; font-stretch: 62% 125%; }
+@font-face { font-family: "JetBrains Mono CG"; src: url("../../../app/src/main/res/font/jetbrains_mono_variable.ttf") format("truetype"); font-weight: 100 800; }
 
 :root {
-  --black: #000000;
-  --graphite: #1B1B1D;
-  --graphite-2: #2A2A2D;
-  --red: #D71921;
-  --white: #FFFFFF;
-  --mute: #9A9AA0;
+  --paper: #FBF6EC;
+  --island: #FFFDF8;
+  --hairline: #E6DDCC;
+  --ink: #2B2530;
+  --ink2: #665E6B;
+  --spark: #F2A14A;
 }
 
-html, body { margin: 0; padding: 0; background: var(--black); overflow: hidden; }
+html, body { margin: 0; padding: 0; background: var(--paper); overflow: hidden; }
 * { box-sizing: border-box; }
 
 /* 900 x 1200 render surface. */
 .doc {
   position: relative; width: 900px; height: 1200px; overflow: hidden;
-  background: var(--black);
-}
-
-.doc .grid {
-  position: absolute; inset: 0;
-  background-image: radial-gradient(circle, #1B1B1E 2px, transparent 2.6px);
-  background-size: 36px 36px; background-position: 18px 18px;
+  background: var(--paper);
 }
 
 /* Caption: screen name plus the source capture it came from. No marketing copy. */
@@ -37,38 +29,36 @@ html, body { margin: 0; padding: 0; background: var(--black); overflow: hidden; 
   text-align: center;
 }
 .doc .caption .index {
-  margin: 0; font-family: "Space Mono CG", monospace; font-weight: 700;
-  font-size: 13px; letter-spacing: 0.24em; color: var(--mute);
-  text-transform: uppercase;
+  margin: 0; font-family: "Archivo CG", sans-serif; font-weight: 600; font-stretch: 92%;
+  font-size: 13px; letter-spacing: 0.09em; color: var(--ink2);
 }
 .doc .caption .name {
-  margin: 10px 0 0; font-family: "Doto CG", monospace; font-weight: 900;
-  font-size: 46px; line-height: 1; letter-spacing: 0.05em; color: var(--white);
-  text-transform: uppercase; white-space: nowrap;
+  margin: 10px 0 0; font-family: "Archivo CG", sans-serif; font-weight: 700; font-stretch: 114%;
+  font-size: 46px; line-height: 1; letter-spacing: -0.035em; color: var(--ink);
+  white-space: nowrap;
 }
 .doc .caption .bar {
-  display: block; width: 44px; height: 4px; background: var(--red);
+  display: block; width: 44px; height: 4px; border-radius: 2px; background: var(--spark);
   margin: 14px auto 12px;
 }
 .doc .caption .source {
-  margin: 0; font-family: "Space Mono CG", monospace; font-weight: 400;
-  font-size: 13px; letter-spacing: 0.02em; color: var(--mute);
-  text-transform: none; white-space: nowrap;
+  margin: 0; font-family: "JetBrains Mono CG", monospace; font-weight: 500;
+  font-size: 13px; color: var(--ink2); white-space: nowrap;
 }
 
 /* Phone frame: 14 padding + 1px border around the 396x880 screen = 428x912 outer.
    Left = (900 - 428) / 2 = 236. Top 176, so the frame ends at 1088. */
 .doc .phone {
   position: absolute; left: 236px; top: 176px; width: 428px; height: 912px;
-  background: #0B0B0C;
-  border: 1px solid #3A3A3E;
+  background: var(--island);
+  border: 1px solid var(--hairline);
   border-radius: 34px;
   padding: 14px;
-  box-shadow: 0 0 0 1px rgba(215, 25, 33, 0.16), 0 26px 60px rgba(0, 0, 0, 0.85);
+  box-shadow: 0 26px 60px rgba(43, 37, 48, 0.16);
 }
 .doc .screen {
   width: 396px; height: 880px;
-  border-radius: 22px; overflow: hidden; background: var(--black);
+  border-radius: 22px; overflow: hidden; background: var(--paper);
 }
 .doc .screen img {
   display: block; width: 396px; height: 880px;

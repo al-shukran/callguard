@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- CallGuard has the Clear Air look: warm day and night colours that follow the system, Archivo and JetBrains Mono type, labels in title case or sentence case, and new cards, notifications and app icon.
+
 ## [0.3.1] - 2026-12-31
 
 ### Added

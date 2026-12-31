@@ -33,7 +33,7 @@ The cost is that the network's name wins over the one you saved. If the carrier 
 
 A name from the network is only trusted when the presentation flag says allowed. `trustedCnapName` drops the name when `callerDisplayNamePresentation` is anything other than `PRESENTATION_ALLOWED`, so a restricted or withheld presentation yields no name rather than a placeholder.
 
-CNAP also covers only part of the traffic. When a call arrives with no name, resolution falls to the next rank, and the display for a call with no name reads `UNKNOWN`.
+CNAP also covers only part of the traffic. When a call arrives with no name, resolution falls to the next rank, and the call screens and the caller card read `Unknown Caller` for a call with no name.
 
 ## Why the phonebook is second
 
@@ -52,7 +52,7 @@ Two sources read that cache, and the split matters:
 - `CacheSource` reads an entry whose origin is not `app:` and not `call`. That origin is `sms`, which no release build writes yet, so rank 6 returns no name in release. A carrier (CNAP) name is not stored, and a `call` entry that version 0.2.0 or earlier stored is never read.
 - `AppProfileSource` reads the entry only when its origin is `app:<package>`, and only while `bridgeApps[<package>]` is true.
 
-Turning off WhatsApp under APP BRIDGE therefore stops a name learned from WhatsApp from being used, without deleting the entry. Turning it back on restores the name. That behavior is the reason the two readers exist rather than one cache lookup with a filter.
+Turning off WhatsApp under App Bridge therefore stops a name learned from WhatsApp from being used, without deleting the entry. Turning it back on restores the name. That behavior is the reason the two readers exist rather than one cache lookup with a filter.
 
 The bundled database comes after the learned cache because it is static. It is right about published business numbers, which is exactly the name a user wants for a bank or a courier line, and it is silent about everything else. It ships as `app/src/main/assets/bundled.json` and its version is shown on the Guard tab.
 
@@ -69,11 +69,11 @@ Placing online lookup at rank 8 means an opt-in remote call happens only after e
 
 ## What a user sees
 
-The caller ID card shows the name, or `UNKNOWN`, then the formatted number, the source label and the confidence, and the spam score when the number is likely spam. The Guard tab lists the same eight sources in the same order, with nothing to reorder. See the [settings reference](../reference/settings.md) for the switches on those rows.
+The caller card shows the name, or `Unknown Caller`, the formatted number, and `Likely Spam` when the number is likely spam. The caller ID notification shows the number, the source and the confidence, with `Likely Spam` and the score first. A saved contact reads `Saved contact` there, and no match reads `No name found`. The Guard tab lists the same eight sources in the same order, with nothing to reorder. See the [settings reference](../reference/settings.md) for the switches on those rows.
 
 The keypad runs the same chain before you dial, above the number you typed:
 
-![Keypad with a typed number and the caller lookup shown above it](../images/keypad.png)
+![Keypad with a typed number and the Who is this? card showing no name and a spam score of 100](../images/keypad.png)
 
 ## Related
 
