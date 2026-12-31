@@ -2,6 +2,8 @@ package com.callguard.ui.screens
 
 import android.content.Context
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
 import com.callguard.spam.classify.SmsKind
+import com.callguard.ui.AppNav
 import com.callguard.ui.theme.CallGuardTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -44,7 +47,7 @@ class HomeScreenTest {
 
         // Above the fold: the title and the protection status card. The settings section with the same label sits
         // lower on the screen, so the status card is the first match.
-        compose.onNodeWithText("CALLGUARD").assertIsDisplayed()
+        compose.onNodeWithText("CallGuard").assertIsDisplayed()
         compose.onAllNodesWithText("PROTECTION")[0].assertIsDisplayed()
         // The separate Settings entry is gone, so no gear icon is left in the header.
         compose.onNodeWithContentDescription("Settings").assertDoesNotExist()
@@ -59,6 +62,21 @@ class HomeScreenTest {
         compose.onNodeWithText("ALLOW / BLOCK LISTS").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("PERMISSIONS").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("PREVIEW CALL").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun tabLabelsAreNotCapitals() {
+        compose.setContent {
+            CallGuardTheme {
+                AppNav()
+            }
+        }
+
+        // Without the dialer role the app starts on GUARD.
+        compose.onNodeWithText("Guard").assertIsSelected()
+        listOf("Keypad", "Recents", "Messages", "Contacts").forEach {
+            compose.onNodeWithText(it).assertIsDisplayed().assertIsNotSelected()
+        }
     }
 
     @Test
