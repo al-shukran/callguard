@@ -241,7 +241,6 @@ fun RecentsScreen(
                 ActionSheet(
                     name = call.name,
                     number = displayNumber(call.number),
-                    initials = initialsOf(call.name),
                     actions =
                         listOf(
                             SheetAction("Call", Icons.Filled.Call) {

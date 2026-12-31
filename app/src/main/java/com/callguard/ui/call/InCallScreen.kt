@@ -119,16 +119,17 @@ private fun RingingContent(
     actions: InCallActions,
 ) {
     val glow by animateColorAsState(if (call.spam) Color(0xFF3A1215) else Color(0xFF3A3A3E))
+    val background = CgColors.Black
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(CgColors.Black)
+                .background(background)
                 .drawBehind {
                     drawRect(
                         brush =
                             Brush.radialGradient(
-                                colors = listOf(glow, CgColors.Black),
+                                colors = listOf(glow, background),
                                 center = Offset(size.width / 2f, 0f),
                                 radius = size.height * 0.6f,
                             ),
@@ -179,7 +180,7 @@ private fun ActiveContent(
         SourceLine(text = sourceText(call))
         Spacer(Modifier.height(28.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            PillAvatar(initials = initialsOf(call.name), width = 64.dp, height = 44.dp)
+            PillAvatar(initials = initialsOf(call.name))
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -437,13 +438,14 @@ private fun RingDisc(
 @Composable
 private fun SourceLine(text: String) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+        val dot = CgColors.White
         Canvas(Modifier.size(9.dp)) {
             drawCircle(
-                color = CgColors.White,
+                color = dot,
                 radius = size.minDimension / 2f - 0.5.dp.toPx(),
                 style = Stroke(width = 1.dp.toPx()),
             )
-            drawCircle(color = CgColors.White, radius = 1.5.dp.toPx())
+            drawCircle(color = dot, radius = 1.5.dp.toPx())
         }
         Spacer(Modifier.width(8.dp))
         Text(

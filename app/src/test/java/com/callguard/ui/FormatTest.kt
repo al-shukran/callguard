@@ -1,8 +1,11 @@
 package com.callguard.ui
 
+import com.callguard.identity.Confidence
+import com.callguard.identity.SourceKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 class FormatTest {
@@ -20,19 +23,63 @@ class FormatTest {
     @Test
     fun yesterdayIsNamed() {
         val millis = Instant.parse("2026-11-05T23:00:00Z").toEpochMilli()
-        assertEquals("YESTERDAY", listTimeLabel(millis, now, utc))
+        assertEquals("Yesterday", listTimeLabel(millis, now, utc))
     }
 
     @Test
     fun withinTheLastWeekShowsTheWeekday() {
         val millis = Instant.parse("2026-11-03T09:00:00Z").toEpochMilli()
-        assertEquals("TUE", listTimeLabel(millis, now, utc))
+        assertEquals("Tue", listTimeLabel(millis, now, utc))
     }
 
     @Test
     fun olderTextsShowTheDate() {
         val millis = Instant.parse("2026-10-20T09:00:00Z").toEpochMilli()
-        assertEquals("20 OCT", listTimeLabel(millis, now, utc))
+        assertEquals("20 Oct", listTimeLabel(millis, now, utc))
+    }
+
+    @Test
+    fun dayLabelsAreWordsNotCapitals() {
+        assertEquals("Today", dayLabel(noonDaysAgo(0)))
+        assertEquals("Yesterday", dayLabel(noonDaysAgo(1)))
+    }
+
+    @Test
+    fun anOlderDayShowsItsDate() {
+        val millis =
+            LocalDate
+                .of(2026, 1, 5)
+                .atTime(12, 0)
+                .atZone(ZoneId.systemDefault())
+                .toInstant()
+                .toEpochMilli()
+        assertEquals("5 Jan 2026", dayLabel(millis))
+    }
+
+    private fun noonDaysAgo(days: Long): Long =
+        LocalDate
+            .now()
+            .minusDays(days)
+            .atTime(12, 0)
+            .atZone(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+    @Test
+    fun screenLabelsNameEverySource() {
+        val expected = listOf("CNAP", "Contact", "Google", "Operator", "App", "Cache", "Bundled", "Online", "No match")
+        assertEquals(expected, SourceKind.entries.map { it.screenLabel() })
+    }
+
+    @Test
+    fun screenLabelsNameEveryConfidence() {
+        assertEquals(listOf("High", "Medium", "Low", "None"), Confidence.entries.map { it.screenLabel() })
+    }
+
+    @Test
+    fun theCallerCardKeepsItsCapitalSourceWords() {
+        assertEquals("CONTACT", SourceKind.LOCAL_CONTACT.label())
+        assertEquals("NO MATCH", SourceKind.NONE.label())
     }
 
     @Test

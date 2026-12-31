@@ -3,6 +3,7 @@ package com.callguard.ui
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
 import com.callguard.data.CallLogEntry
+import com.callguard.identity.Confidence
 import com.callguard.identity.SourceKind
 import java.text.BreakIterator
 import java.time.Instant
@@ -63,7 +64,7 @@ fun timeLabel(millis: Long): String = TIME.format(Instant.ofEpochMilli(millis).a
 private val DATE_SHORT: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
 private val WEEKDAY: DateTimeFormatter = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
 
-/** Conversation-list time: the clock time today, YESTERDAY, a weekday within the last week, else the date. */
+/** Conversation-list time: the clock time today, Yesterday, a weekday within the last week, else the date. */
 fun listTimeLabel(
     millis: Long,
     now: Long,
@@ -73,24 +74,24 @@ fun listTimeLabel(
     val days = ChronoUnit.DAYS.between(at.toLocalDate(), Instant.ofEpochMilli(now).atZone(zone).toLocalDate())
     return when (days) {
         0L -> TIME.format(at)
-        1L -> "YESTERDAY"
-        in 2L..6L -> WEEKDAY.format(at).uppercase()
-        else -> DATE_SHORT.format(at).uppercase()
+        1L -> "Yesterday"
+        in 2L..6L -> WEEKDAY.format(at)
+        else -> DATE_SHORT.format(at)
     }
 }
 
-/** TODAY, YESTERDAY, or the calendar date. */
+/** Today, Yesterday, or the calendar date. */
 fun dayLabel(millis: Long): String {
     val date = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()).toLocalDate()
     val today = LocalDate.now()
     return when (date) {
-        today -> "TODAY"
-        today.minusDays(1) -> "YESTERDAY"
-        else -> DATE.format(date).uppercase()
+        today -> "Today"
+        today.minusDays(1) -> "Yesterday"
+        else -> DATE.format(date)
     }
 }
 
-/** Short source name for chips, in the mockup vocabulary. */
+/** Short source name in capitals, for the caller card and the incoming call notification. Screens use [screenLabel]. */
 fun SourceKind.label(): String =
     when (this) {
         SourceKind.CNAP -> "CNAP"
@@ -102,4 +103,27 @@ fun SourceKind.label(): String =
         SourceKind.BUNDLED_DATABASE -> "BUNDLED"
         SourceKind.ONLINE_LOOKUP -> "ONLINE"
         SourceKind.NONE -> "NO MATCH"
+    }
+
+/** Short source name for tags on the app's own screens. */
+fun SourceKind.screenLabel(): String =
+    when (this) {
+        SourceKind.CNAP -> "CNAP"
+        SourceKind.LOCAL_CONTACT -> "Contact"
+        SourceKind.GOOGLE_CONTACTS -> "Google"
+        SourceKind.OPERATOR_SERVICE -> "Operator"
+        SourceKind.APP_PROFILE -> "App"
+        SourceKind.ON_DEVICE_CACHE -> "Cache"
+        SourceKind.BUNDLED_DATABASE -> "Bundled"
+        SourceKind.ONLINE_LOOKUP -> "Online"
+        SourceKind.NONE -> "No match"
+    }
+
+/** How sure a name is, for tags on the app's own screens. */
+fun Confidence.screenLabel(): String =
+    when (this) {
+        Confidence.HIGH -> "High"
+        Confidence.MEDIUM -> "Medium"
+        Confidence.LOW -> "Low"
+        Confidence.NONE -> "None"
     }
