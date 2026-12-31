@@ -2,9 +2,12 @@ package com.callguard.ui.components
 
 import android.animation.ValueAnimator
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -40,9 +43,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -1208,9 +1213,9 @@ fun ActionSheet(
 }
 
 /**
- * A bottom sheet drawn over the screen it is placed in: the scrim (tap it to close) and a panel that slides up
- * above the tab bar. It is an in-place overlay rather than a ModalBottomSheet, because a dialog window would draw
- * a light nav bar. The content stays where it is while the panel slides out.
+ * A bottom sheet over the whole window: the scrim (tap it to close) dims the status bar and the tab bar too, and
+ * the panel slides up from the bottom of the screen. System Back closes it. The window stays until the panel has
+ * slid out.
  */
 @Composable
 fun BoxScope.SheetOverlay(
@@ -1218,48 +1223,64 @@ fun BoxScope.SheetOverlay(
     onDismiss: () -> Unit,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val off = motionOff()
-    val fade = if (off) MOTION_OFF_FADE_MS else SCRIM_FADE_MS
-    val slide = spring(SHEET_DAMPING, SHEET_STIFFNESS, IntOffset.VisibilityThreshold)
-    AnimatedVisibility(
-        visible = open,
-        modifier = Modifier.matchParentSize(),
-        enter = fadeIn(tween(fade)),
-        exit = fadeOut(tween(fade)),
+    val shown = remember { MutableTransitionState(false) }
+    shown.targetState = open
+    if (!shown.currentState && !shown.targetState) return
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        Box(
-            modifier =
-                Modifier
-                    .fillMaxSize()
-                    .background(CgTheme.colors.scrim)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onDismiss,
-                    ),
-        )
-    }
-    AnimatedVisibility(
-        visible = open,
-        modifier = Modifier.align(Alignment.BottomCenter),
-        enter = if (off) fadeIn(tween(fade)) else slideInVertically(slide) { it },
-        exit = if (off) fadeOut(tween(fade)) else slideOutVertically(slide) { it },
-    ) {
-        SheetPanel(content)
+        BareDialogWindow()
+        val off = motionOff()
+        val fade = if (off) MOTION_OFF_FADE_MS else SCRIM_FADE_MS
+        val slide = spring(SHEET_DAMPING, SHEET_STIFFNESS, IntOffset.VisibilityThreshold)
+        AnimatedVisibility(shown, Modifier.fillMaxSize(), EnterTransition.None, ExitTransition.None) {
+            Box(Modifier.fillMaxSize()) {
+                Box(
+                    modifier =
+                        Modifier
+                            .matchParentSize()
+                            .animateEnterExit(enter = fadeIn(tween(fade)), exit = fadeOut(tween(fade)))
+                            .background(CgTheme.colors.scrim)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                onClick = onDismiss,
+                            ),
+                )
+                SheetPanel(
+                    modifier =
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .statusBarsPadding()
+                            .animateEnterExit(
+                                enter = if (off) fadeIn(tween(fade)) else slideInVertically(slide) { it },
+                                exit = if (off) fadeOut(tween(fade)) else slideOutVertically(slide) { it },
+                            ),
+                    content = content,
+                )
+            }
+        }
     }
 }
 
 @Composable
-private fun SheetPanel(content: @Composable ColumnScope.() -> Unit) {
+private fun SheetPanel(
+    modifier: Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     // A sheet taller than the screen scrolls. Only a large font makes one that tall.
     val scroll = if (isLargeFont()) Modifier.verticalScroll(rememberScrollState()) else Modifier
     Column(
         modifier =
-            Modifier
+            modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                 .background(CgTheme.colors.island)
+                // A tap on the panel stays on the panel and never reaches the scrim under it.
+                .pointerInput(Unit) { detectTapGestures { } }
                 .then(scroll)
+                .navigationBarsPadding()
                 .padding(top = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
@@ -1317,14 +1338,22 @@ fun CgDialog(
     }
 }
 
-/** The dialog draws its own scrim, in the token colour, and its own motion, so the window adds neither. */
+/**
+ * The window of a dialog or a sheet. The content draws the scrim, in the token colour, and the motion, so the window
+ * adds neither. The system bars are clear: below Android 15 a window paints its own unless told not to.
+ */
 @Composable
+@Suppress("DEPRECATION")
 private fun BareDialogWindow() {
     val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
     val night = isSystemInDarkTheme()
     SideEffect {
         window.setDimAmount(0f)
         window.setWindowAnimations(android.R.style.Animation)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        window.isStatusBarContrastEnforced = false
+        window.isNavigationBarContrastEnforced = false
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         bars.isAppearanceLightStatusBars = !night
         bars.isAppearanceLightNavigationBars = !night
