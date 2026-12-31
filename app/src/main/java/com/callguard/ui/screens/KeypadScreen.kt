@@ -34,6 +34,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -63,6 +64,8 @@ import com.callguard.identity.Confidence
 import com.callguard.identity.SourceKind
 import com.callguard.identity.hasReadContacts
 import com.callguard.spam.SpamPolicy
+import com.callguard.ui.call.SHORT_SCREEN_HEIGHT
+import com.callguard.ui.call.scrollWhenUnder
 import com.callguard.ui.components.ButtonKind
 import com.callguard.ui.components.ButtonTone
 import com.callguard.ui.components.CgButton
@@ -189,7 +192,24 @@ fun KeypadScreen(
         digits = ""
     }
 
-    Column(modifier = modifier.fillMaxSize()) {
+    val scroll = rememberScrollState()
+    // The card opens above the number, so a tab that was scrolled to the keys goes back up to show it.
+    LaunchedEffect(card) { if (card != null) scroll.animateScrollTo(0) }
+    // Where the keys do not fit, the whole tab scrolls. The lookup card then keeps its room above the number, and a
+    // short screen, as in landscape, also has room there for one suggestion. Otherwise the number and keys do not move.
+    Column(
+        modifier =
+            modifier
+                .fillMaxSize()
+                .scrollWhenUnder(KEYS_HEIGHT, scroll) { part ->
+                    KEYS_HEIGHT +
+                        when {
+                            card != null -> LOOKUP_ROOM
+                            part < SHORT_TAB_HEIGHT -> SUGGESTION_ROOM
+                            else -> 0.dp
+                        }
+                },
+    ) {
         Box(
             modifier =
                 Modifier
@@ -270,6 +290,14 @@ fun KeypadScreen(
 }
 
 private const val MAX_DIGITS = 15
+
+/** The typed number, its two buttons, the keys and the space around them. */
+private val KEYS_HEIGHT = 526.dp
+
+/** On a short screen the part above the tab bar is lower than this. */
+private val SHORT_TAB_HEIGHT = SHORT_SCREEN_HEIGHT - 72.dp
+private val SUGGESTION_ROOM = 72.dp
+private val LOOKUP_ROOM = 216.dp
 
 /**
  * Keypad text for the typed digits: +91 national digits, or a number entered with its own plus sign. A code that starts

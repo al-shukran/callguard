@@ -2,10 +2,14 @@ package com.callguard.ui.call
 
 import androidx.activity.OnBackPressedCallback
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.callguard.call.DialActivity
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -49,5 +53,22 @@ class DialScreenTest {
         compose.onNodeWithText("Set as default phone").assertIsDisplayed()
         compose.onNodeWithText("Enter number").assertIsDisplayed()
         "123456789*0#".forEach { compose.onNodeWithText(it.toString()).assertIsDisplayed() }
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-xhdpi")
+    fun onAShortScreenEveryKeyAndControlCanBeReached() {
+        compose.assertReachable(hasText("Set as default phone"))
+        compose.assertReachable(hasText("Enter number"))
+        "123456789*0#".forEach { compose.assertReachable(hasText(it.toString())) }
+
+        compose.onNodeWithText("7").performScrollTo().performClick()
+
+        compose.assertReachable(hasText("7") and !hasClickAction())
+        compose.assertReachable(hasContentDescription("Call"))
+        compose.assertReachable(hasContentDescription("Delete digit"))
+        compose.onNodeWithContentDescription("Delete digit").performClick()
+        compose.assertReachable(hasText("Enter number"))
+        compose.assertReachable(hasContentDescription("Back"))
     }
 }

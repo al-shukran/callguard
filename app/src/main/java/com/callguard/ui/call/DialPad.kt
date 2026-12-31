@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.callguard.ui.components.FontScaleCap
 import com.callguard.ui.components.SMALL_FONT_CAP
@@ -27,6 +28,9 @@ import com.callguard.ui.components.pressScale
 import com.callguard.ui.theme.CgTheme
 
 private val KEY_ROWS = listOf("123", "456", "789", "*0#")
+
+/** The room between the keys of [DialPad], across and down. */
+internal val KEY_GAP = DpSize(24.dp, 12.dp)
 
 /**
  * The 3 by 4 keypad. [onPress] runs when a key goes down and [onRelease] when it comes up, so the in-call keypad can
@@ -37,15 +41,16 @@ internal fun DialPad(
     onPress: (Char) -> Unit,
     modifier: Modifier = Modifier,
     keySize: Dp = 68.dp,
+    gap: DpSize = KEY_GAP,
     onRelease: () -> Unit = {},
 ) {
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(gap.height),
     ) {
         KEY_ROWS.forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(gap.width)) {
                 row.forEach { digit -> DialKey(digit, keySize, onPress, onRelease) }
             }
         }

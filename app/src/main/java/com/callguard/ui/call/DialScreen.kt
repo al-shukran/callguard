@@ -67,7 +67,9 @@ fun DialScreen(
             Modifier
                 .fillMaxSize()
                 .background(colors.paper)
-                .systemBarsPadding(),
+                .systemBarsPadding()
+                // A short screen cannot hold the bar, the keys and Call, so there the whole screen scrolls.
+                .scrollWhenUnder(SHORT_SCREEN_HEIGHT, rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         TopBar(
@@ -112,6 +114,8 @@ fun DialScreen(
                     textAlign = TextAlign.Center,
                 )
             }
+            // Keeps the keys off the number where the screen scrolls and this part is as high as its text.
+            Spacer(Modifier.height(12.dp))
         }
         DialPad(
             onPress = { onNumberChange(number + it) },

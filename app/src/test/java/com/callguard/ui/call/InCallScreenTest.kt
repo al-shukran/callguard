@@ -14,10 +14,13 @@ import androidx.compose.ui.graphics.PixelMap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assertCountEquals
@@ -31,6 +34,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.callguard.call.AudioRoute
 import com.callguard.call.CallPhase
@@ -57,6 +61,11 @@ import kotlin.math.roundToInt
 private const val NAME = "Priya Sharma"
 private const val LONG_NAME = "Venkataraman Subramanian Iyengar"
 private const val NUMBER = "+91 98765 00011"
+private const val LONGEST_NAME = "Venkatanarasimha Raghunathan Iyer Krishnamurthy"
+
+/** A phone in landscape. */
+private const val SHORT = "w740dp-h360dp-xhdpi"
+private val KEYS = "123456789*0#".map { it.toString() }
 
 /**
  * The ringing and in-call screens of design/approved/2026-12-22-clear-air/spec.md, on a 360 x 740 dp screen. Text is
@@ -364,6 +373,214 @@ class InCallScreenTest {
     @Test
     @Config(qualifiers = "+night")
     fun theSpamWashAndTheRingsUseTheNightTokens() = assertWashAndRings(NightPalette)
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenRingingShowsEveryCallerInFullAndBothButtonsSideBySide() {
+        show(ringing())
+
+        assertRingingFits()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenAConnectedCallHasNoAvatarAndShowsInFull() {
+        show(active())
+
+        assertConnectedFits()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenTheOpenKeypadShowsEveryKeyAndBothButtons() {
+        show(active())
+
+        assertKeypadFits()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenAtTwiceTheFontSizeTheCallButtonsStillShow() {
+        show(ringing().copy(name = LONGEST_NAME), fontScale = 2f)
+        assertSideBySide()
+        assertNothingIsCut()
+
+        calls = listOf(active().copy(name = LONGEST_NAME))
+        assertInFull(compose.onNodeWithText("End call"))
+        assertNothingIsCut()
+
+        compose.onNodeWithText("Keypad").performClick()
+        assertInFull(compose.onNodeWithText("End call"))
+    }
+
+    @Test
+    @Config(qualifiers = "w740dp-h360dp-night-xhdpi")
+    fun onAShortScreenAtNightTheThreeCallScreensFit() = assertCallScreensFit()
+
+    /** The height that a status bar and a navigation bar of 24 dp each leave of a 360 dp window. */
+    @Test
+    @Config(qualifiers = "w740dp-h312dp-xhdpi")
+    fun theCallScreensFitTheHeightInsideTheSystemBars() = assertCallScreensFit()
+
+    /** Half of a split screen. */
+    @Test
+    @Config(qualifiers = "w360dp-h360dp-xhdpi")
+    fun onAShortNarrowScreenEveryCallButtonStillShows() {
+        show(ringing())
+        assertSideBySide()
+
+        calls = listOf(active())
+        listOf("Mute", "Keypad", "Speaker", "More").forEach { assertInFull(compose.onNodeWithText(it)) }
+        assertInFull(compose.onNodeWithText("End call"))
+
+        compose.onNodeWithText("Keypad").performClick()
+        assertKeysAndButtonsInFull()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h360dp-xhdpi")
+    fun onAShortNarrowScreenAtTwiceTheFontSizeHideKeypadSplitsNoWord() {
+        show(active(), fontScale = 2f)
+
+        compose.onNodeWithText("Keypad").performClick()
+
+        val layout = layoutOf(compose.onNodeWithText("Hide keypad", useUnmergedTree = true).fetchSemanticsNode())
+        val text = layout.layoutInput.text
+        assertTrue((1 until layout.lineCount).all { text[layout.getLineStart(it) - 1] == ' ' })
+        assertInFull(compose.onNodeWithText("End call"), atLeast = 64.dp)
+    }
+
+    private fun assertCallScreensFit() {
+        show(ringing())
+        assertRingingFits()
+
+        calls = listOf(active())
+        assertConnectedFits()
+        assertKeypadFits()
+    }
+
+    private fun assertRingingFits() {
+        val unknown = ringing().copy(name = null, source = SourceKind.NONE)
+        val spam = ringing().copy(spam = true, spamScore = 87)
+        val cases =
+            listOf(
+                ringing() to listOf("SAVED CONTACT", "Priya\nSharma", NUMBER, "is calling…"),
+                unknown to listOf("NO NAME FOUND", "Unknown\nCaller", NUMBER, "is calling…"),
+                spam to listOf("SAVED CONTACT", "Priya\nSharma", NUMBER, "Likely Spam · 87"),
+                ringing().copy(name = LONGEST_NAME) to
+                    listOf("SAVED CONTACT", LONGEST_NAME.replaceFirst(" ", "\n"), NUMBER, "is calling…"),
+                hidden(CallPhase.RINGING) to listOf("HIDDEN NUMBER", "Private\nNumber", "is calling…"),
+            )
+        for ((call, texts) in cases) {
+            calls = listOf(call)
+
+            texts.forEach { assertInFull(compose.onNodeWithText(it), atLeast = 0.dp) }
+            assertSideBySide()
+            assertNothingIsCut()
+        }
+
+        calls = listOf(ringing())
+        assertNoRings()
+    }
+
+    private fun assertConnectedFits() {
+        assertAbsent("PS")
+        listOf(NAME, NUMBER, "Saved contact", "On call").forEach {
+            assertInFull(compose.onNodeWithText(it), atLeast = 0.dp)
+        }
+        assertInFull(compose.onNode(isATimer()), atLeast = 0.dp)
+        listOf("Mute", "Keypad", "Speaker", "More", "End call").forEach { assertInFull(compose.onNodeWithText(it)) }
+        assertNothingIsCut()
+    }
+
+    private fun assertKeypadFits() {
+        compose.onNodeWithText("Keypad").performClick()
+
+        assertKeysAndButtonsInFull()
+        assertAbsent("PS")
+        compose.onNodeWithText("4").performClick()
+        compose.onNodeWithText("8").performClick()
+        assertInFull(compose.onNodeWithText("48"), atLeast = 0.dp)
+        assertNothingIsCut()
+    }
+
+    /** All twelve keys, Hide keypad and End call are whole, big enough to press, and do not cover each other. */
+    private fun assertKeysAndButtonsInFull() {
+        val least = with(compose.density) { 48.dp.toPx() } - 0.5f
+        val keys =
+            KEYS.map { digit ->
+                val key =
+                    compose
+                        .onNodeWithText(digit)
+                        .fetchSemanticsNode()
+                        .layoutInfo.parentInfo!!
+                val bounds = key.coordinates.boundsInRoot()
+
+                assertTrue("key $digit is under 48 dp", bounds.width >= least && bounds.height >= least)
+                assertEquals("key $digit is cut off", key.height.toFloat(), bounds.height, 1f)
+                assertEquals("key $digit is cut off", key.width.toFloat(), bounds.width, 1f)
+                bounds
+            }
+        val buttons =
+            listOf("Hide keypad" to 44.dp, "End call" to 64.dp).map { (label, height) ->
+                assertInFull(compose.onNodeWithText(label), atLeast = height)
+                compose.onNodeWithText(label).fetchSemanticsNode().boundsInRoot
+            }
+        val all = keys + buttons
+
+        all.forEachIndexed { i, one -> all.drop(i + 1).forEach { assertFalse("$one covers $it", one.overlaps(it)) } }
+    }
+
+    /** Decline is left of Answer, on the same line, and both are whole. */
+    private fun assertSideBySide() {
+        val decline = compose.onNodeWithText("Decline")
+        val answer = compose.onNodeWithContentDescription("Answer")
+        assertInFull(decline)
+        assertInFull(answer)
+        assertInFull(compose.onNodeWithText("Answer"), atLeast = 0.dp)
+
+        val left = decline.fetchSemanticsNode().boundsInRoot
+        val right = answer.fetchSemanticsNode().boundsInRoot
+
+        assertTrue("$left is not left of $right", left.right <= right.left)
+        assertTrue("$left is not beside $right", left.center.y > right.top && left.center.y < right.bottom)
+    }
+
+    /** Beside Answer, where the two rings would be, there is only the background. */
+    private fun assertNoRings() {
+        val answer =
+            compose
+                .onNodeWithContentDescription("Answer")
+                .fetchSemanticsNode()
+                .boundsInRoot.center
+        val screen = drawScreen()
+        val dp = compose.density.density
+        val y = answer.y.roundToInt()
+
+        listOf(57, 85).forEach {
+            assertColor(screen[screen.width - 1, y], screen[(answer.x + it * dp).roundToInt(), y])
+        }
+    }
+
+    /** The whole of [node] is on the screen, at least [atLeast] tall, so it is not squeezed either. */
+    private fun assertInFull(
+        node: SemanticsNodeInteraction,
+        atLeast: Dp = 48.dp,
+    ) {
+        assertOnScreen(node)
+        val found = node.fetchSemanticsNode()
+
+        assertEquals("cut off at the side", found.size.width.toFloat(), found.boundsInRoot.width, 1f)
+        assertTrue("under $atLeast tall", found.size.height >= with(compose.density) { atLeast.toPx() } - 0.5f)
+    }
+
+    private fun isATimer() =
+        SemanticsMatcher("is a timer") { node ->
+            node.config
+                .getOrNull(SemanticsProperties.Text)
+                .orEmpty()
+                .any { it.text.matches(Regex("\\d\\d:\\d\\d")) }
+        }
 
     private fun assertWashAndRings(palette: CgPalette) {
         show(ringing().copy(spam = true, spamScore = 87))

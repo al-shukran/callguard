@@ -2,19 +2,29 @@ package com.callguard.ui.screens
 
 import android.Manifest
 import android.app.Application
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
+import com.callguard.ui.AppNav
+import com.callguard.ui.call.assertReachable
 import com.callguard.ui.theme.CallGuardTheme
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -146,6 +156,73 @@ class KeypadScreenTest {
         compose.onNodeWithText("None").assertIsDisplayed()
     }
 
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenEveryKeyAndControlCanBeReached() {
+        openKeypadTab()
+
+        KEYS.forEach { (digit, letters) -> compose.assertReachable(dialKey(digit, letters)) }
+        listOf("Backspace", "Recents", "Call", "Contacts").forEach {
+            compose.assertReachable(hasContentDescription(it))
+        }
+        // The recent calls of a debug build sit above the number, each with a button of its own.
+        compose.waitUntil(LOOKUP_TIMEOUT_MS) {
+            compose.onAllNodes(hasText("Call")).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.assertReachable(hasText("Call"))
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    fun onAShortScreenATypedNumberAndItsLookupCanBeReached() {
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.READ_CONTACTS)
+        openKeypadTab()
+
+        repeat(3) { compose.onNode(dialKey("9", "WXYZ")).performScrollTo().performClick() }
+
+        compose.assertReachable(typedNumber("+91 999"))
+        compose.assertReachable(hasText("+ Add contact"))
+        compose.onNodeWithText("Who is this?").performScrollTo().performClick()
+        compose.waitUntil(LOOKUP_TIMEOUT_MS) {
+            compose.onAllNodes(hasText("Unknown")).fetchSemanticsNodes().isNotEmpty()
+        }
+        // The answer is on the screen at once, not above it.
+        val name = compose.onNodeWithText("Unknown", useUnmergedTree = true).fetchSemanticsNode()
+        assertEquals("the name is off the screen", name.size.height.toFloat(), name.boundsInRoot.height, 1f)
+    }
+
+    /** A part of 495 dp is what a 360 x 640 dp phone has between its system bars and the tab bar. */
+    @Test
+    fun whereOnlyTheLastKeysDoNotFitTheKeysStayInPlaceAndCanBeReached() {
+        compose.setContent {
+            CallGuardTheme {
+                KeypadScreen(modifier = Modifier.height(495.dp))
+            }
+        }
+
+        // The keys start under the space, the number, its buttons and the space, as on a taller screen with no list.
+        assertEquals(
+            102f,
+            compose
+                .onNode(dialKey("1"))
+                .getUnclippedBoundsInRoot()
+                .top.value,
+            1f,
+        )
+        compose.assertReachable(hasContentDescription("Call"))
+    }
+
+    /** The tab as the app shows it: the tab bar takes part of a short screen. */
+    private fun openKeypadTab() {
+        compose.setContent {
+            CallGuardTheme {
+                AppNav()
+            }
+        }
+        compose.onNode(hasText("Keypad") and isSelectable()).performClick()
+    }
+
     private fun setKeypad(initialNumber: String? = null) {
         compose.setContent {
             CallGuardTheme {
@@ -168,5 +245,9 @@ class KeypadScreenTest {
 
     private companion object {
         const val LOOKUP_TIMEOUT_MS = 5_000L
+        const val SHORT = "w740dp-h360dp-xhdpi"
+        val KEYS =
+            listOf("1" to null, "2" to "ABC", "3" to "DEF", "4" to "GHI", "5" to "JKL", "6" to "MNO") +
+                listOf("7" to "PQRS", "8" to "TUV", "9" to "WXYZ", "#" to "*", "0" to "+")
     }
 }
