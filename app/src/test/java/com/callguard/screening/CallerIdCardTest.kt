@@ -13,12 +13,15 @@ import com.callguard.identity.SourceKind
 import com.callguard.identity.confidence
 import com.callguard.spam.SpamAssessment
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSettings
+import java.io.File
 
 // No-break spaces (U+00A0), so that a line of the notification never splits the number.
 private val SHOWN = "+91 98765 01234".replace(' ', Char(0xA0))
@@ -111,6 +114,27 @@ class CallerIdCardTest {
         assertEquals("caller_id", notice.channelId)
         val text = "Likely Spam · WhatsApp call · $SHOWN"
         assertNotice(notice, R.drawable.ic_stat_callguard, "Quick Loans Desk", text)
+    }
+
+    // Android's path parser is stricter than SVG's. A notice whose small icon it cannot read is never shown.
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun everyVectorDrawableLoadsWithAndroidsPathParser() {
+        val names =
+            File("src/main/res")
+                .walkTopDown()
+                .filter { it.extension == "xml" && "<vector" in it.readText() }
+                .map { it.nameWithoutExtension }
+                .toList()
+        assertTrue("ic_stat_block" in names)
+
+        val broken =
+            names.filter { name ->
+                val id = context.resources.getIdentifier(name, "drawable", context.packageName)
+                runCatching { context.getDrawable(id) }.isFailure
+            }
+
+        assertEquals(emptyList<String>(), broken)
     }
 
     private fun posted(): Notification = shadowOf(manager).allNotifications.single()
