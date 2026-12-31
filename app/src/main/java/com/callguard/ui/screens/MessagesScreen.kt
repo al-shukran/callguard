@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -237,82 +238,102 @@ fun MessagesScreen(
     BackHandler(enabled = selection.active) { selection.stop() }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = listBottomPadding(selection.active)),
-        ) {
-            item(key = "header") { MsgHeader(unread = unread) }
-            item(key = "search") { MsgSearch(query = query, onQueryChange = { query = it }) }
-            if (smsRoleAvailable && !isDefault) {
-                item(key = "default-banner") {
-                    SmsBanner(
-                        message = "Non-contact texts can be held back only when CallGuard is the default SMS app",
-                        button = "Set as default SMS app to block texts",
-                        onRequest = { roleLauncher.launch(smsRole.createRequestRoleIntent(RoleManager.ROLE_SMS)) },
+        // While picking, the top bar and the action bar sit outside the list, so they stay in view.
+        Column(Modifier.fillMaxSize()) {
+            SelectTopBar(selection, visible)
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = listBottomPadding(selection.active)),
+            ) {
+                item(key = "header") {
+                    MsgTop(selection.active, unread = unread, query = query, onQueryChange = { query = it })
+                }
+                if (smsRoleAvailable && !isDefault) {
+                    item(key = "default-banner") {
+                        SmsBanner(
+                            message = "Non-contact texts can be held back only when CallGuard is the default SMS app",
+                            button = "Set as default SMS app to block texts",
+                            onRequest = { roleLauncher.launch(smsRole.createRequestRoleIntent(RoleManager.ROLE_SMS)) },
+                        )
+                    }
+                }
+                if (!readGranted) {
+                    item(key = "read-banner") {
+                        SmsBanner(
+                            message = "Grant Read SMS to see your text conversations",
+                            button = "Grant Read SMS",
+                            onRequest = { readLauncher.launch(Manifest.permission.READ_SMS) },
+                        )
+                    }
+                }
+                item(key = "tabs") {
+                    MsgTabs(
+                        selected = tab,
+                        inboxUnread = unread,
+                        quietCount = model.quiet.size,
+                        selecting = selection.active,
+                        onSelect = {
+                            tab = it
+                            closeSheet()
+                            selection.stop()
+                            // Each tab has its own kinds, so a filter from the other tab does not carry over.
+                            filter = ListFilter()
+                        },
+                        onStartSelect = { selection.start() },
+                    )
+                }
+                val kinds = kindsShown(rows.map { it.verdict }, filter.kinds)
+                if (kinds.isNotEmpty()) {
+                    item(key = "filters") {
+                        FilterBar(kinds = kinds, filter = filter, onChange = { filter = it })
+                    }
+                }
+                val emptyText =
+                    emptyListLabel(
+                        loaded = cached != null,
+                        visibleRows = visible.size,
+                        query = query,
+                        quiet = tab == TAB_QUIET,
+                        filtered = hiddenByFilter(rows, filter),
+                    )
+                if (emptyText != null) {
+                    item(key = "empty") { EmptyState(emptyText) }
+                }
+                items(visible, key = { it.conversation.number.e164 }) { row ->
+                    val key = row.conversation.number.e164
+                    ConversationRowItem(
+                        row = row,
+                        quiet = tab == TAB_QUIET,
+                        now = now,
+                        selecting = selection.active,
+                        selected = key in selection.picked,
+                        onOpen = { onOpenThread(key) },
+                        onLongPress = {
+                            sheetRow = row
+                            confirmDelete = false
+                            sheetOpen = true
+                        },
+                        onToggle = { selection.toggle(key) },
+                        onMoveToInbox = { act { graph.settingsStore.allow(row.conversation.number) } },
                     )
                 }
             }
-            if (!readGranted) {
-                item(key = "read-banner") {
-                    SmsBanner(
-                        message = "Grant Read SMS to see your text conversations",
-                        button = "Grant Read SMS",
-                        onRequest = { readLauncher.launch(Manifest.permission.READ_SMS) },
-                    )
-                }
-            }
-            item(key = "tabs") {
-                MsgTabs(
-                    selected = tab,
-                    inboxUnread = unread,
-                    quietCount = model.quiet.size,
-                    selecting = selection.active,
-                    chosenCount = selection.chosen(visible).size,
-                    onSelect = {
-                        tab = it
-                        closeSheet()
-                        selection.stop()
-                        // Each tab has its own kinds, so a filter from the other tab does not carry over.
-                        filter = ListFilter()
-                    },
-                    onStartSelect = { selection.start() },
-                    onSelectAll = { selection.toggleAll(visible) },
-                    onDoneSelect = { selection.stop() },
-                )
-            }
-            val kinds = kindsShown(rows.map { it.verdict }, filter.kinds)
-            if (kinds.isNotEmpty()) {
-                item(key = "filters") {
-                    FilterBar(kinds = kinds, filter = filter, onChange = { filter = it })
-                }
-            }
-            val emptyText =
-                emptyListLabel(
-                    loaded = cached != null,
-                    visibleRows = visible.size,
-                    query = query,
+
+            // Bulk actions for the picked rows. They take the place of the floating button while picking.
+            if (selection.active) {
+                SelectionBar(
+                    modifier = Modifier,
                     quiet = tab == TAB_QUIET,
-                    filtered = hiddenByFilter(rows, filter),
-                )
-            if (emptyText != null) {
-                item(key = "empty") { EmptyState(emptyText) }
-            }
-            items(visible, key = { it.conversation.number.e164 }) { row ->
-                val key = row.conversation.number.e164
-                ConversationRowItem(
-                    row = row,
-                    quiet = tab == TAB_QUIET,
-                    now = now,
-                    selecting = selection.active,
-                    selected = key in selection.picked,
-                    onOpen = { onOpenThread(key) },
-                    onLongPress = {
-                        sheetRow = row
-                        confirmDelete = false
-                        sheetOpen = true
-                    },
-                    onToggle = { selection.toggle(key) },
-                    onMoveToInbox = { act { graph.settingsStore.allow(row.conversation.number) } },
+                    chosen = selection.chosen(visible).size,
+                    confirming = selection.confirmingDelete,
+                    onRead = { bulk { markRowRead(context, it) } },
+                    onBlock = { bulk { graph.settingsStore.block(it.conversation.number) } },
+                    onAllow = { bulk { graph.settingsStore.allow(it.conversation.number) } },
+                    onSpam = { bulk { markRowSpam(graph, it, spam = true) } },
+                    onNotSpam = { bulk { markRowSpam(graph, it, spam = false) } },
+                    onAskDelete = { selection.confirmingDelete = true },
+                    onConfirmDelete = { bulk { deleteRow(context, graph, it) } },
+                    onCancelDelete = { selection.confirmingDelete = false },
                 )
             }
         }
@@ -360,24 +381,6 @@ fun MessagesScreen(
             }
         }
 
-        // Bulk actions for the picked rows. They take the place of the floating button while picking.
-        if (selection.active) {
-            SelectionBar(
-                modifier = Modifier.align(Alignment.BottomCenter),
-                quiet = tab == TAB_QUIET,
-                chosen = selection.chosen(visible).size,
-                confirming = selection.confirmingDelete,
-                onRead = { bulk { markRowRead(context, it) } },
-                onBlock = { bulk { graph.settingsStore.block(it.conversation.number) } },
-                onAllow = { bulk { graph.settingsStore.allow(it.conversation.number) } },
-                onSpam = { bulk { markRowSpam(graph, it, spam = true) } },
-                onNotSpam = { bulk { markRowSpam(graph, it, spam = false) } },
-                onAskDelete = { selection.confirmingDelete = true },
-                onConfirmDelete = { bulk { deleteRow(context, graph, it) } },
-                onCancelDelete = { selection.confirmingDelete = false },
-            )
-        }
-
         // Hidden under the conversation sheet, which would otherwise be drawn beneath it, and while picking rows.
         if (fabShown(sheetOpen, selection.active)) {
             CgFab(Icons.Filled.Add, "New message", onCompose, Modifier.align(Alignment.BottomEnd))
@@ -402,8 +405,8 @@ private fun hiddenByFilter(
     filter: ListFilter,
 ): Boolean = filter.active && rows.isNotEmpty()
 
-/** The space the list keeps at its end: the floating button's room, or the selection bar's while picking. */
-private fun listBottomPadding(selecting: Boolean): Dp = if (selecting) selectionBarClearance else CgFabListPadding
+/** The room the list keeps at its end for the floating button. While picking, the bar sits under the list instead. */
+private fun listBottomPadding(selecting: Boolean): Dp = if (selecting) 0.dp else CgFabListPadding
 
 /** The user's own spam mark for a number: true for spam, false for not spam, or null when the user never marked it. */
 private fun userSpamMark(
@@ -492,6 +495,23 @@ internal fun emptyListLabel(
         else -> "No texts yet"
     }
 
+/** The title and the search field. While picking, the top bar takes their place. */
+@Composable
+private fun MsgTop(
+    selecting: Boolean,
+    unread: Int,
+    query: String,
+    onQueryChange: (String) -> Unit,
+) {
+    if (selecting) {
+        // A list item with no height loses its place, and the title would come back scrolled out of view.
+        Spacer(Modifier.height(1.dp))
+    } else {
+        MsgHeader(unread = unread)
+        MsgSearch(query = query, onQueryChange = onQueryChange)
+    }
+}
+
 @Composable
 private fun MsgHeader(unread: Int) {
     ScreenTitle(
@@ -538,11 +558,8 @@ private fun MsgTabs(
     inboxUnread: Int,
     quietCount: Int,
     selecting: Boolean,
-    chosenCount: Int,
     onSelect: (Int) -> Unit,
     onStartSelect: () -> Unit,
-    onSelectAll: () -> Unit,
-    onDoneSelect: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = CgGutter).selectableGroup()) {
@@ -562,14 +579,12 @@ private fun MsgTabs(
             )
         }
         CgDivider(Modifier.padding(horizontal = CgGutter))
-        TabCaption(
-            caption = if (selected == TAB_INBOX) INBOX_CAPTION else QUIET_CAPTION,
-            selecting = selecting,
-            chosenCount = chosenCount,
-            onStartSelect = onStartSelect,
-            onSelectAll = onSelectAll,
-            onDoneSelect = onDoneSelect,
-        )
+        if (selecting) {
+            // The top bar holds the count, so only the space above the kind chips is left.
+            Spacer(Modifier.height(8.dp))
+        } else {
+            TabCaption(if (selected == TAB_INBOX) INBOX_CAPTION else QUIET_CAPTION, onStartSelect)
+        }
     }
 }
 
@@ -652,9 +667,8 @@ private fun ConversationRowItem(
         subtitle = c.snippet,
         subtitleMaxLines = 1,
         leading = {
-            if (selecting) {
-                SelectionMark(selected)
-            } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (selecting) SelectionMark(selected)
                 PillAvatar(initials = initialsOf(row.name), dashed = row.name == null)
             }
         },
@@ -671,6 +685,7 @@ private fun ConversationRowItem(
         onClick = if (selecting) onToggle else onOpen,
         onLongClick = if (selecting) null else onLongPress,
         below = quietLine.takeIf { quiet },
+        topAligned = true,
     )
 }
 
