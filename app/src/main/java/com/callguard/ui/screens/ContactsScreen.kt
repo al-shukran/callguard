@@ -7,9 +7,9 @@ import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,19 +26,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -52,13 +50,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.callguard.contacts.PhoneContact
@@ -69,14 +64,16 @@ import com.callguard.contacts.sectionOf
 import com.callguard.contacts.setStarred
 import com.callguard.identity.hasReadContacts
 import com.callguard.ui.components.ActionSheet
+import com.callguard.ui.components.CgButton
+import com.callguard.ui.components.CgChip
 import com.callguard.ui.components.CgConfirmDialog
 import com.callguard.ui.components.CgGutter
-import com.callguard.ui.components.CgLabel
-import com.callguard.ui.components.CgPill
-import com.callguard.ui.components.DotHeading
+import com.callguard.ui.components.EmptyState
 import com.callguard.ui.components.MonoRow
 import com.callguard.ui.components.PillAvatar
-import com.callguard.ui.components.RedPill
+import com.callguard.ui.components.RoundKey
+import com.callguard.ui.components.ScreenTitle
+import com.callguard.ui.components.SearchField
 import com.callguard.ui.components.SectionLetter
 import com.callguard.ui.components.SheetAction
 import com.callguard.ui.components.SheetOverlay
@@ -86,12 +83,12 @@ import com.callguard.ui.rememberContactPhoto
 import com.callguard.ui.rememberPlaceCall
 import com.callguard.ui.shareText
 import com.callguard.ui.startSafely
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.CgType
+import com.callguard.ui.theme.CgTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
+
+internal const val LETTER_SCROLLER_TAG = "letterScroller"
 
 /** A row of the contacts list: a letter header or a contact. */
 private sealed interface ListItem {
@@ -107,8 +104,8 @@ private sealed interface ListItem {
 private val LETTERS: List<Char> = ('A'..'Z').toList()
 
 /**
- * Phone contacts, grouped by letter. A dotted A–Z scroller on the right jumps to a letter (tap or drag), and the
- * active letter's dot is red. "Favourite" limits the list to starred contacts. Tapping a row opens the contact sheet.
+ * Phone contacts, grouped by letter. A dotted A–Z scroller on the right jumps to a letter (tap or drag), and marks the
+ * active letter. The Favourites chip limits the list to starred contacts. Tapping a row opens the contact sheet.
  * Calls go through the system dialer; "Text" opens the conversation through [onOpenThread].
  */
 @Composable
@@ -175,66 +172,38 @@ fun ContactsScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(12.dp))
-            DotHeading(
-                text = "Contacts",
-                style = CgType.Display,
+            ScreenTitle("Contacts", action = { NewContactButton() })
+            Spacer(Modifier.height(4.dp))
+            SearchField(
+                value = query,
+                onValueChange = { query = it },
+                hint = "Search",
                 modifier = Modifier.padding(horizontal = CgGutter),
             )
-            Spacer(Modifier.height(16.dp))
-            ContactSearch(
-                query = query,
-                onQuery = { query = it },
-                onAdd = {
-                    context.startSafely(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI))
-                },
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = CgGutter),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                FilterChip(
-                    label = "Favourite",
-                    icon = if (favouritesOnly) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    on = favouritesOnly,
-                    onClick = { favouritesOnly = !favouritesOnly },
-                )
-                CgPill(
-                    text = "Total: ${String.format(Locale.ENGLISH, "%,d", contacts.size)}",
-                    containerColor = Color.Transparent,
-                    contentColor = CgColors.TextDim,
-                    borderColor = CgColors.TextFaint,
-                )
+            if (canRead) {
+                Spacer(Modifier.height(8.dp))
+                ContactChips(favouritesOnly = favouritesOnly, onSelect = { favouritesOnly = it })
             }
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(8.dp))
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
                 when {
                     !canRead -> {
-                        Column(modifier = Modifier.padding(horizontal = CgGutter, vertical = 24.dp)) {
-                            CgLabel("Contacts stay on this phone. Allow access to see them here.")
-                            Spacer(Modifier.height(12.dp))
-                            RedPill("Allow contacts", onClick = { readPermission.launch(Manifest.permission.READ_CONTACTS) })
+                        EmptyState("Contacts stay on this phone. Allow access to see them here.") {
+                            val permission = Manifest.permission.READ_CONTACTS
+                            CgButton("Allow contacts", onClick = { readPermission.launch(permission) })
                         }
                     }
 
                     visible.isEmpty() -> {
-                        CgLabel(
-                            text = if (contacts.isEmpty()) "No contacts yet" else "Nothing matches",
-                            modifier = Modifier.padding(horizontal = CgGutter, vertical = 24.dp),
-                        )
+                        EmptyState(if (contacts.isEmpty()) "No contacts yet" else "Nothing matches")
                     }
 
                     else -> {
                         LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(end = 28.dp, bottom = 120.dp),
+                            contentPadding = PaddingValues(bottom = 120.dp),
                         ) {
                             items(
                                 items = rows,
@@ -322,9 +291,9 @@ fun ContactsScreen(
 
     confirmDelete?.let { c ->
         CgConfirmDialog(
-            title = "DELETE CONTACT?",
+            title = "Delete Contact?",
             body = "${c.name} is removed from this phone.",
-            confirmLabel = "DELETE",
+            confirmLabel = "Delete",
             onConfirm = {
                 confirmDelete = null
                 withWrite {
@@ -344,111 +313,47 @@ private fun ContactRow(
     val photo = rememberContactPhoto(contact.photoUri)
     MonoRow(
         title = contact.name,
+        subtitle = displayNumber(contact.number),
+        subtitleStyle = CgTheme.type.number,
         leading = { PillAvatar(initialsOf(contact.name), photo = photo) },
         onClick = onClick,
     )
 }
 
+/** The round + button of the title. It opens the system's new contact screen. */
 @Composable
-private fun ContactSearch(
-    query: String,
-    onQuery: (String) -> Unit,
-    onAdd: () -> Unit,
+private fun NewContactButton() {
+    val context = LocalContext.current
+    RoundKey(
+        onClick = { context.startSafely(Intent(Intent.ACTION_INSERT, ContactsContract.Contacts.CONTENT_URI)) },
+        size = 48.dp,
+        containerColor = CgTheme.colors.raised,
+    ) {
+        Icon(Icons.Filled.Add, contentDescription = "New contact")
+    }
+}
+
+/** All or Favourites. One is always selected. */
+@Composable
+private fun ContactChips(
+    favouritesOnly: Boolean,
+    onSelect: (Boolean) -> Unit,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .padding(horizontal = CgGutter),
-        verticalAlignment = Alignment.CenterVertically,
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = CgGutter)
+                .selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier =
-                Modifier
-                    .weight(1f)
-                    .height(52.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(CgColors.Surface)
-                    .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = CgColors.TextDim,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                textStyle = CgType.Row.copy(color = CgColors.White, fontSize = 13.sp),
-                cursorBrush = SolidColor(CgColors.White),
-                modifier = Modifier.fillMaxWidth(),
-                decorationBox = { inner ->
-                    Box {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = "SEARCH",
-                                style = CgType.Row.copy(fontSize = 12.sp),
-                                color = CgColors.TextFaint,
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            modifier =
-                Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(CgColors.Red)
-                    .clickable(onClick = onAdd),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "New contact",
-                tint = CgColors.White,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+        CgChip("All", selected = !favouritesOnly, onClick = { onSelect(false) })
+        CgChip("Favourites", selected = favouritesOnly, onClick = { onSelect(true) })
     }
 }
 
-@Composable
-private fun FilterChip(
-    label: String,
-    icon: ImageVector,
-    on: Boolean,
-    onClick: () -> Unit,
-) {
-    val fg = if (on) CgColors.Black else CgColors.White
-    Row(
-        modifier =
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(if (on) CgColors.White else CgColors.Surface)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(14.dp))
-        Spacer(Modifier.width(6.dp))
-        Text(
-            text = label.uppercase(),
-            style = CgType.Label.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-            color = fg,
-            maxLines = 1,
-        )
-    }
-}
-
-/** Dotted A–Z scroller. Tap or drag anywhere on it; the dot of the active letter is red. */
+/** Dotted A–Z scroller. Tap or drag anywhere on it; the dot of the active letter is larger and in the spark colour. */
 @Composable
 private fun LetterScroller(
     active: Char?,
@@ -458,6 +363,7 @@ private fun LetterScroller(
     Column(
         modifier =
             modifier
+                .testTag(LETTER_SCROLLER_TAG)
                 .fillMaxHeight()
                 .width(28.dp)
                 .pointerInput(Unit) {
@@ -481,7 +387,7 @@ private fun LetterScroller(
                     Modifier
                         .size(if (on) 6.dp else 4.dp)
                         .clip(CircleShape)
-                        .background(if (on) CgColors.Red else CgColors.TextDim),
+                        .background(if (on) CgTheme.colors.spark else CgTheme.colors.ink3),
             )
         }
     }
