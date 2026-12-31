@@ -201,7 +201,7 @@ class MessagesSelectModeTest {
 
     @Test
     fun aListLongEnoughToScrollShowsTheTitleAgainAfterDone() {
-        (3L..20L).forEach { sms.texts += FakeText(it, "+9198765${90000 + it}", "See you there", sent - it) }
+        (3L..20L).forEach { sms.texts += FakeText(it, "+91987650${9100 + it}", "See you there", sent - it) }
         showSelecting()
 
         compose.onNodeWithContentDescription("Done").performClick()
