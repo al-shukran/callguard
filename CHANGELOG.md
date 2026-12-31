@@ -6,9 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-31
+
+### Added
+
+- On the Keypad, a long press on # types *, and a long press on 0 types +. A code that starts with * or # is shown as typed, with no +91 (#95).
+
+### Changed
+
+- The incoming-call preview uses made-up sample numbers (#97).
+
 ### Fixed
 
 - On Android 10 to 13 with CallGuard as the dialer, Do Not Disturb no longer silences every call. In Priority mode, calls the Do Not Disturb policy allows ring (anyone, contacts or starred contacts, and repeat callers). An emergency call, or a call within 2 hours after an outgoing emergency call, rings in every mode. A call that Do Not Disturb silences shows as silenced on the call screen.
+- The Guard footer shows the app version. It showed a fixed CALLGUARD 0.1.0 before (#96).
+- The export button reads EXPORT ALL DATA, INCLUDING TEXTS, since the file holds message bodies. It read EXPORT LISTS & SETTINGS before.
+- The CACHE row reads STORED ON THIS PHONE. It no longer says names are learned from calls and texts.
 
 ### Security
 
