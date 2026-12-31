@@ -12,33 +12,26 @@ import android.provider.Telephony
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Block
@@ -46,11 +39,9 @@ import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.NotificationsOff
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -65,18 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -100,17 +84,31 @@ import com.callguard.messaging.verdictCaption
 import com.callguard.prefs.SenderRing
 import com.callguard.spam.SpamSource
 import com.callguard.spam.classify.SmsVerdict
+import com.callguard.ui.components.ActionRow
+import com.callguard.ui.components.ButtonKind
+import com.callguard.ui.components.ButtonTone
+import com.callguard.ui.components.CgButton
+import com.callguard.ui.components.CgCard
+import com.callguard.ui.components.CgDivider
+import com.callguard.ui.components.CgFab
+import com.callguard.ui.components.CgFabListPadding
+import com.callguard.ui.components.CgGutter
+import com.callguard.ui.components.CgIconButton
+import com.callguard.ui.components.EmptyState
+import com.callguard.ui.components.MonoRow
 import com.callguard.ui.components.OutcomeTag
 import com.callguard.ui.components.PillAvatar
-import com.callguard.ui.components.RedPill
-import com.callguard.ui.components.RoundKey
+import com.callguard.ui.components.ScreenTitle
+import com.callguard.ui.components.SearchField
+import com.callguard.ui.components.SheetAction
+import com.callguard.ui.components.SheetHeader
+import com.callguard.ui.components.SheetOverlay
+import com.callguard.ui.components.isLargeFont
 import com.callguard.ui.displayNumber
 import com.callguard.ui.initialsOf
 import com.callguard.ui.listTimeLabel
 import com.callguard.ui.rememberPlaceCall
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.CgType
-import com.callguard.ui.theme.MonoFont
+import com.callguard.ui.theme.CgTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -119,12 +117,15 @@ import kotlinx.coroutines.withContext
 private const val TAB_INBOX = 0
 private const val TAB_QUIET = 1
 
+/** The line under the selected tab spans this share of the tab's width. */
+private const val TAB_LINE_WIDTH = 0.5f
+
 /** A burst of list changes waits this long, then the list reloads once. */
 private const val RELOAD_DELAY_MS = 150L
 
 /** The caption under the tabs, by tab. */
-private const val INBOX_CAPTION = "FROM CONTACTS & TRUSTED SENDERS · RED COUNT IS UNREAD"
-private const val QUIET_CAPTION = "SPAM, HELD-BACK & BLOCKED SENDERS · NO ALERTS"
+private const val INBOX_CAPTION = "From contacts & trusted senders · Red count is unread"
+private const val QUIET_CAPTION = "Spam, held-back & blocked senders · No alerts"
 
 /**
  * One conversation row: the conversation, its contact name, and whether the sender is blocked. [incoming] is the text
@@ -145,9 +146,9 @@ internal data class MessagesModel(
 
 /**
  * The messages list: conversations from the SMS provider, one row per sender, plus the quiet inbox of held-back and
- * blocked senders. Long-press a row for its actions. The filter chips narrow the tab by kind. SELECT
- * picks many rows for one bulk action. The red key starts a new message. The last list loaded is kept in the graph, so
- * a return here shows it at once while it refreshes.
+ * blocked senders. Long-press a row for its actions. The filter chips narrow the tab by kind. Select
+ * picks many rows for one bulk action. The floating button starts a new message. The last list loaded is kept in the
+ * graph, so a return here shows it at once while it refreshes.
  */
 @Composable
 fun MessagesScreen(
@@ -241,12 +242,12 @@ fun MessagesScreen(
             contentPadding = PaddingValues(bottom = listBottomPadding(selection.active)),
         ) {
             item(key = "header") { MsgHeader(unread = unread) }
-            item(key = "search") { SearchPill(query = query, onQueryChange = { query = it }) }
+            item(key = "search") { MsgSearch(query = query, onQueryChange = { query = it }) }
             if (smsRoleAvailable && !isDefault) {
                 item(key = "default-banner") {
                     SmsBanner(
-                        message = "NON-CONTACT TEXTS CAN BE HELD BACK ONLY WHEN CALLGUARD IS THE DEFAULT SMS APP",
-                        button = "SET AS DEFAULT SMS APP TO BLOCK TEXTS",
+                        message = "Non-contact texts can be held back only when CallGuard is the default SMS app",
+                        button = "Set as default SMS app to block texts",
                         onRequest = { roleLauncher.launch(smsRole.createRequestRoleIntent(RoleManager.ROLE_SMS)) },
                     )
                 }
@@ -254,8 +255,8 @@ fun MessagesScreen(
             if (!readGranted) {
                 item(key = "read-banner") {
                     SmsBanner(
-                        message = "GRANT READ SMS TO SEE YOUR TEXT CONVERSATIONS",
-                        button = "GRANT READ SMS",
+                        message = "Grant Read SMS to see your text conversations",
+                        button = "Grant Read SMS",
                         onRequest = { readLauncher.launch(Manifest.permission.READ_SMS) },
                     )
                 }
@@ -294,14 +295,7 @@ fun MessagesScreen(
                     filtered = hiddenByFilter(rows, filter),
                 )
             if (emptyText != null) {
-                item(key = "empty") {
-                    Text(
-                        text = emptyText,
-                        style = CgType.Label,
-                        color = CgColors.TextFaint,
-                        modifier = Modifier.fillMaxWidth().padding(start = 20.dp, top = 40.dp),
-                    )
-                }
+                item(key = "empty") { EmptyState(emptyText) }
             }
             items(visible, key = { it.conversation.number.e164 }) { row ->
                 val key = row.conversation.number.e164
@@ -320,97 +314,53 @@ fun MessagesScreen(
                     onToggle = { selection.toggle(key) },
                     onMoveToInbox = { act { graph.settingsStore.allow(row.conversation.number) } },
                 )
-                MsgDivider(indent = true)
             }
         }
 
-        // Scrim: tap outside the sheet to close it.
-        AnimatedVisibility(
-            visible = sheetOpen,
-            modifier = Modifier.matchParentSize(),
-            enter = fadeIn(),
-            exit = fadeOut(),
-        ) {
-            Box(
-                modifier =
-                    Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.6f))
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = ::closeSheet,
-                        ),
-            )
-        }
-
-        // Sheet: slides up above the tab bar. Its content stays while it animates out.
-        AnimatedVisibility(
-            visible = sheetOpen,
-            modifier = Modifier.align(Alignment.BottomCenter),
-            enter = slideInVertically(initialOffsetY = { it }),
-            exit = slideOutVertically(targetOffsetY = { it }),
-        ) {
-            Column(
-                modifier =
-                    Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(CgColors.Surface)
-                        .padding(top = 12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    modifier =
-                        Modifier
-                            .size(width = 32.dp, height = 4.dp)
-                            .clip(RoundedCornerShape(percent = 50))
-                            .background(CgColors.TextFaint),
+        // The conversation sheet over its scrim. Its content stays while it animates out.
+        SheetOverlay(open = sheetOpen, onDismiss = ::closeSheet) {
+            sheetRow?.let { row ->
+                val number = row.conversation.number
+                ConversationSheet(
+                    row = row,
+                    quiet = tab == TAB_QUIET,
+                    confirming = confirmDelete,
+                    ring = settings.senderRing[senderKey(number.e164)],
+                    onCall = {
+                        placeCall(number.e164)
+                        closeSheet()
+                    },
+                    onMarkRead = {
+                        act { markRowRead(context, row) }
+                        closeSheet()
+                    },
+                    onBlock = {
+                        act { graph.settingsStore.block(number) }
+                        closeSheet()
+                    },
+                    onAllow = {
+                        act { graph.settingsStore.allow(number) }
+                        closeSheet()
+                    },
+                    onRing = {
+                        act { graph.settingsStore.toggleSenderRing(senderKey(number.e164), SenderRing.RING) }
+                        closeSheet()
+                    },
+                    onMute = {
+                        act { graph.settingsStore.toggleSenderRing(senderKey(number.e164), SenderRing.MUTE) }
+                        closeSheet()
+                    },
+                    onAskDelete = { confirmDelete = true },
+                    onConfirmDelete = {
+                        act { deleteRow(context, graph, row) }
+                        closeSheet()
+                    },
+                    onCancelDelete = { confirmDelete = false },
                 )
-                Spacer(Modifier.height(16.dp))
-                sheetRow?.let { row ->
-                    val number = row.conversation.number
-                    ConversationSheet(
-                        row = row,
-                        quiet = tab == TAB_QUIET,
-                        confirming = confirmDelete,
-                        ring = settings.senderRing[senderKey(number.e164)],
-                        onCall = {
-                            placeCall(number.e164)
-                            closeSheet()
-                        },
-                        onMarkRead = {
-                            act { markRowRead(context, row) }
-                            closeSheet()
-                        },
-                        onBlock = {
-                            act { graph.settingsStore.block(number) }
-                            closeSheet()
-                        },
-                        onAllow = {
-                            act { graph.settingsStore.allow(number) }
-                            closeSheet()
-                        },
-                        onRing = {
-                            act { graph.settingsStore.toggleSenderRing(senderKey(number.e164), SenderRing.RING) }
-                            closeSheet()
-                        },
-                        onMute = {
-                            act { graph.settingsStore.toggleSenderRing(senderKey(number.e164), SenderRing.MUTE) }
-                            closeSheet()
-                        },
-                        onAskDelete = { confirmDelete = true },
-                        onConfirmDelete = {
-                            act { deleteRow(context, graph, row) }
-                            closeSheet()
-                        },
-                        onCancelDelete = { confirmDelete = false },
-                    )
-                }
             }
         }
 
-        // Bulk actions for the picked rows. They take the place of the red key while picking.
+        // Bulk actions for the picked rows. They take the place of the floating button while picking.
         if (selection.active) {
             SelectionBar(
                 modifier = Modifier.align(Alignment.BottomCenter),
@@ -429,19 +379,8 @@ fun MessagesScreen(
         }
 
         // Hidden under the conversation sheet, which would otherwise be drawn beneath it, and while picking rows.
-        if (keyShown(sheetOpen, selection.active)) {
-            RoundKey(
-                onClick = onCompose,
-                modifier =
-                    Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 20.dp, bottom = 20.dp),
-                size = 60.dp,
-                containerColor = CgColors.Red,
-                contentColor = CgColors.White,
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = "New message")
-            }
+        if (fabShown(sheetOpen, selection.active)) {
+            CgFab(Icons.Filled.Add, "New message", onCompose, Modifier.align(Alignment.BottomEnd))
         }
     }
 }
@@ -463,8 +402,8 @@ private fun hiddenByFilter(
     filter: ListFilter,
 ): Boolean = filter.active && rows.isNotEmpty()
 
-/** The space the list keeps at its end: the red key's room, or the selection bar's while picking. */
-private fun listBottomPadding(selecting: Boolean): Dp = if (selecting) selectionBarClearance else 120.dp
+/** The space the list keeps at its end: the floating button's room, or the selection bar's while picking. */
+private fun listBottomPadding(selecting: Boolean): Dp = if (selecting) selectionBarClearance else CgFabListPadding
 
 /** The user's own spam mark for a number: true for spam, false for not spam, or null when the user never marked it. */
 private fun userSpamMark(
@@ -475,8 +414,8 @@ private fun userSpamMark(
     return if (mark.source == SpamSource.USER) mark.isSpam else null
 }
 
-/** The red key shows unless a sheet covers it or rows are being picked. */
-private fun keyShown(
+/** The floating button shows unless a sheet covers it or rows are being picked. */
+private fun fabShown(
     sheetOpen: Boolean,
     selecting: Boolean,
 ): Boolean = !sheetOpen && !selecting
@@ -548,106 +487,47 @@ internal fun emptyListLabel(
 ): String? =
     when {
         !loaded || visibleRows > 0 -> null
-        query.isNotBlank() || filtered -> "NO MATCHES"
-        quiet -> "NO SPAM"
-        else -> "NO TEXTS YET"
+        query.isNotBlank() || filtered -> "No matches"
+        quiet -> "No spam"
+        else -> "No texts yet"
     }
 
 @Composable
 private fun MsgHeader(unread: Int) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 20.dp),
-    ) {
-        Text("MESSAGES", style = CgType.Display, color = CgColors.White)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            if (unread > 0) "SCREENED BY CALLGUARD · $unread UNREAD" else "SCREENED BY CALLGUARD",
-            style = CgType.RowSub.copy(fontSize = 11.sp, letterSpacing = 1.5.sp),
-            color = CgColors.TextDim,
-        )
-    }
+    ScreenTitle(
+        title = "Messages",
+        subtitle = if (unread > 0) "Screened by CallGuard · $unread unread" else "Screened by CallGuard",
+    )
 }
 
 @Composable
-private fun SearchPill(
+private fun MsgSearch(
     query: String,
     onQueryChange: (String) -> Unit,
 ) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp)
-            .height(44.dp)
-            .clip(RoundedCornerShape(50))
-            .background(CgColors.Surface)
-            .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Filled.Search, contentDescription = null, tint = CgColors.TextDim, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(10.dp))
-        BasicTextField(
-            value = query,
-            onValueChange = onQueryChange,
-            singleLine = true,
-            textStyle = CgType.RowSub.copy(color = CgColors.White, fontSize = 13.sp, letterSpacing = 0.5.sp),
-            cursorBrush = SolidColor(CgColors.White),
-            modifier = Modifier.weight(1f),
-            decorationBox = { inner ->
-                if (query.isEmpty()) {
-                    Text(text = "SEARCH", style = CgType.Label, color = CgColors.TextFaint)
-                }
-                inner()
-            },
-        )
-        if (query.isNotEmpty()) {
-            Icon(
-                Icons.Filled.Close,
-                contentDescription = "Clear search",
-                tint = CgColors.TextDim,
-                modifier = Modifier.size(18.dp).clickable { onQueryChange("") },
-            )
-        }
+    val clear: @Composable () -> Unit = {
+        CgIconButton(Icons.Filled.Close, "Clear search", { onQueryChange("") }, tint = CgTheme.colors.ink2)
     }
+    SearchField(
+        value = query,
+        onValueChange = onQueryChange,
+        hint = "Search",
+        modifier = Modifier.padding(start = CgGutter, end = CgGutter, top = 16.dp),
+        trailing = clear.takeIf { query.isNotEmpty() },
+    )
 }
 
-/** A dark card with one line of caps and a red pill that asks the system for the permission or role. */
+/** A card that says what is missing, with the button that asks the system for the permission or role. */
 @Composable
 private fun SmsBanner(
     message: String,
     button: String,
     onRequest: () -> Unit,
 ) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = 20.dp, end = 20.dp, bottom = 20.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(CgColors.Surface)
-            .padding(16.dp),
-    ) {
-        Text(
-            text = message,
-            style = CgType.RowSub.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-            color = CgColors.TextDim,
-        )
-        Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(50))
-                .background(CgColors.Red)
-                .clickable(onClick = onRequest)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = button,
-                style = CgType.Label.copy(fontSize = 10.sp, lineHeight = 14.sp, letterSpacing = 1.sp),
-                color = CgColors.White,
-                textAlign = TextAlign.Center,
-            )
+    CgCard(Modifier.padding(top = 8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(text = message, style = CgTheme.type.small, color = CgTheme.colors.ink2)
+            CgButton(button, onRequest, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE)
         }
     }
 }
@@ -664,24 +544,24 @@ private fun MsgTabs(
     onSelectAll: () -> Unit,
     onDoneSelect: () -> Unit,
 ) {
-    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth()) {
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = CgGutter).selectableGroup()) {
             MsgTab(
-                label = "INBOX",
+                label = "Inbox",
                 count = inboxUnread,
                 selected = selected == TAB_INBOX,
                 modifier = Modifier.weight(1f),
                 onClick = { onSelect(TAB_INBOX) },
             )
             MsgTab(
-                label = "SPAM",
+                label = "Spam",
                 count = quietCount,
                 selected = selected == TAB_QUIET,
                 modifier = Modifier.weight(1f),
                 onClick = { onSelect(TAB_QUIET) },
             )
         }
-        MsgDivider(indent = false)
+        CgDivider(Modifier.padding(horizontal = CgGutter))
         TabCaption(
             caption = if (selected == TAB_INBOX) INBOX_CAPTION else QUIET_CAPTION,
             selecting = selecting,
@@ -693,6 +573,7 @@ private fun MsgTabs(
     }
 }
 
+/** One tab: its name and count. The selected one has a line under its middle half. */
 @Composable
 private fun MsgTab(
     label: String,
@@ -701,47 +582,48 @@ private fun MsgTab(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    Column(modifier.clickable(onClick = onClick).padding(top = 14.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = label,
-                style = CgType.Label,
-                color = if (selected) CgColors.White else CgColors.TextDim,
-            )
-            if (count > 0) {
-                Spacer(Modifier.width(8.dp))
-                CountBadge(count)
-            }
+    val colors = CgTheme.colors
+    Box(modifier.heightIn(min = 48.dp).selectable(selected = selected, role = Role.Tab, onClick = onClick)) {
+        Row(
+            modifier = Modifier.align(Alignment.Center).padding(vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(text = label, style = CgTheme.type.rowTitle, color = if (selected) colors.ink else colors.ink2)
+            if (count > 0) CountBadge(count)
         }
-        Spacer(Modifier.height(12.dp))
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .height(2.dp)
-                .background(if (selected) CgColors.White else Color.Transparent),
-        )
+        if (selected) {
+            Box(
+                Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth(TAB_LINE_WIDTH)
+                    .height(3.dp)
+                    .background(colors.spark),
+            )
+        }
     }
 }
 
-/** Red count pill: unread texts on the inbox tab, conversations on the quiet tab. */
+/** Red count: unread texts on the inbox tab and its rows, conversations on the quiet tab. */
 @Composable
-private fun CountBadge(count: Int) {
+private fun CountBadge(
+    count: Int,
+    modifier: Modifier = Modifier,
+) {
     Box(
-        Modifier
-            .defaultMinSize(minWidth = 20.dp, minHeight = 18.dp)
-            .clip(RoundedCornerShape(50))
-            .background(CgColors.Red)
-            .padding(horizontal = 6.dp, vertical = 1.dp),
+        modifier
+            .defaultMinSize(minWidth = 20.dp, minHeight = 20.dp)
+            .clip(RoundedCornerShape(percent = 50))
+            .background(CgTheme.colors.danger)
+            .padding(horizontal = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = count.toString(),
-            style = CgType.Label.copy(fontSize = 10.sp, letterSpacing = 0.sp),
-            color = CgColors.White,
-        )
+        Text(text = count.toString(), style = CgTheme.type.tag, color = CgTheme.colors.onDanger)
     }
 }
 
+/** One conversation. At a large font the end of the row moves under the text and flows in one line. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConversationRowItem(
     row: ListRow,
@@ -755,85 +637,64 @@ private fun ConversationRowItem(
     onMoveToInbox: () -> Unit,
 ) {
     val c = row.conversation
-    val unread = c.unread > 0
-    val known = row.name != null
-    val bold = if (unread) FontWeight.Bold else FontWeight.Normal
-    // In selection mode a tap picks the row, and a long press does nothing.
-    val tap = if (selecting) onToggle else onOpen
-    val hold = if (selecting) null else onLongPress
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .combinedClickable(onClick = tap, onLongClick = hold)
-            .padding(horizontal = 20.dp, vertical = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (selecting) {
-            SelectionMark(selected)
-        } else {
-            PillAvatar(initials = initialsOf(row.name), dashed = !known)
+    val large = isLargeFont()
+    val weight = if (c.unread > 0) FontWeight.Bold else FontWeight.SemiBold
+    val quietLine: @Composable RowScope.() -> Unit = {
+        OutcomeTag(if (row.blocked) "BLOCKED" else "QUIET")
+        // The inline move is left out while picking, so a tap on the row always picks it.
+        if (!selecting) {
+            CgButton("Move to inbox", onMoveToInbox, kind = ButtonKind.OUTLINE, small = true)
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = (row.name ?: displayNumber(c.number.e164)).uppercase(),
-                style = CgType.Row.copy(fontWeight = bold),
-                color = CgColors.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(5.dp))
-            Text(
-                text = c.snippet,
-                style = CgType.RowSub.copy(fontWeight = bold),
-                color = if (unread) CgColors.White else CgColors.TextDim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(12.dp))
-        RowTrail(row = row, quiet = quiet, now = now, selecting = selecting, onMoveToInbox = onMoveToInbox)
     }
+    MonoRow(
+        title = row.name ?: displayNumber(c.number.e164),
+        titleStyle = CgTheme.type.rowTitle.copy(fontWeight = weight),
+        subtitle = c.snippet,
+        subtitleMaxLines = 1,
+        leading = {
+            if (selecting) {
+                SelectionMark(selected)
+            } else {
+                PillAvatar(initials = initialsOf(row.name), dashed = row.name == null)
+            }
+        },
+        trailing = {
+            if (large) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    RowTrail(row, quiet, now, Modifier.align(Alignment.CenterVertically))
+                }
+            } else {
+                RowTrail(row, quiet, now)
+            }
+        },
+        // In selection mode a tap picks the row, and a long press does nothing.
+        onClick = if (selecting) onToggle else onOpen,
+        onLongClick = if (selecting) null else onLongPress,
+        below = quietLine.takeIf { quiet },
+    )
 }
 
-/** The right-hand column of a row: the time, the kind and spam caption, then the tag, the pill or the unread count. */
+/** The end of a row: the time, the kind (with the spam score on the quiet tab), then the unread count on the inbox. */
 @Composable
 private fun RowTrail(
     row: ListRow,
     quiet: Boolean,
     now: Long,
-    selecting: Boolean,
-    onMoveToInbox: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val c = row.conversation
-    val unread = c.unread > 0
-    Column(horizontalAlignment = Alignment.End) {
+    val colors = CgTheme.colors
+    Text(text = listTimeLabel(c.timestamp, now), modifier = modifier, style = CgTheme.type.time, color = colors.ink2)
+    row.verdict?.let { verdict ->
         Text(
-            text = listTimeLabel(c.timestamp, now),
-            style = CgType.RowSub,
-            color = if (unread) CgColors.Red else CgColors.TextFaint,
+            text = verdictCaption(verdict, withScore = quiet),
+            modifier = modifier,
+            style = CgTheme.type.label,
+            color = if (quiet && isSpamVerdict(verdict)) colors.danger else colors.ink2,
+            maxLines = 1,
         )
-        row.verdict?.let { verdict ->
-            Spacer(Modifier.height(4.dp))
-            Text(
-                text = verdictCaption(verdict, withScore = quiet),
-                style = CgType.Label.copy(fontSize = 9.sp),
-                color = if (quiet && isSpamVerdict(verdict)) CgColors.Red else CgColors.TextFaint,
-                maxLines = 1,
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-        if (quiet) {
-            OutcomeTag(if (row.blocked) "BLOCKED" else "QUIET")
-            // The inline move is left out while picking, so a tap on the row always picks it.
-            if (!selecting) {
-                Spacer(Modifier.height(6.dp))
-                RedPill("Move to inbox", filled = false, onClick = onMoveToInbox)
-            }
-        } else if (unread) {
-            CountBadge(c.unread)
-        }
     }
+    if (!quiet && c.unread > 0) CountBadge(c.unread, modifier)
 }
 
 /** Actions for one conversation. Delete asks for confirmation inside the sheet before it removes anything. */
@@ -853,62 +714,49 @@ private fun ConversationSheet(
     onConfirmDelete: () -> Unit,
     onCancelDelete: () -> Unit,
 ) {
-    val number = row.conversation.number.e164
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            PillAvatar(initials = initialsOf(row.name))
-            Spacer(Modifier.width(14.dp))
-            Column {
-                Text(
-                    text = (row.name ?: displayNumber(number)).uppercase(),
-                    style = CgType.Row,
-                    color = CgColors.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (row.name != null) {
-                    Text(text = displayNumber(number), style = CgType.RowSub, color = CgColors.TextDim, maxLines = 1)
-                }
-            }
-        }
-        Spacer(Modifier.height(20.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SheetPill("Mark read", Icons.Filled.Done, Modifier.weight(1f), onClick = onMarkRead)
-            SheetPill("Block", Icons.Filled.Block, Modifier.weight(1f), onClick = onBlock)
-        }
-        Spacer(Modifier.height(10.dp))
-        SheetPill(if (quiet) "Move to inbox" else "Allow", Icons.Filled.Check, Modifier.fillMaxWidth(), onClick = onAllow)
-        Spacer(Modifier.height(10.dp))
-        SheetPill(ringLabel(ring), Icons.Filled.Notifications, Modifier.fillMaxWidth(), onClick = onRing)
-        Spacer(Modifier.height(10.dp))
-        SheetPill(muteLabel(ring), Icons.Filled.NotificationsOff, Modifier.fillMaxWidth(), onClick = onMute)
-        Spacer(Modifier.height(22.dp))
+    val number = displayNumber(row.conversation.number.e164)
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(start = CgGutter, end = CgGutter, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        SheetHeader(
+            title = row.name ?: number,
+            modifier = Modifier.padding(bottom = 4.dp),
+            number = number.takeIf { row.name != null },
+        )
         if (confirming) {
             Text(
-                text = "DELETE THIS CONVERSATION? TEXTS LEAVE THIS PHONE.",
-                style = CgType.RowSub.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                color = CgColors.TextDim,
+                text = "Delete this conversation? Texts leave this phone.",
+                style = CgTheme.type.small,
+                color = CgTheme.colors.danger,
             )
-            Spacer(Modifier.height(10.dp))
-            // One red element only: the confirm button. Cancel stays neutral.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SheetPill("Cancel", null, Modifier.weight(1f), onClick = onCancelDelete)
-                SheetPill("Delete", Icons.Filled.Delete, Modifier.weight(1f), containerColor = CgColors.Red, onClick = onConfirmDelete)
-            }
-        } else {
-            // The bottom row of the shared action sheet: white call, red delete. Never two red keys side by side.
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                RoundKey(onClick = onCall, size = 68.dp, containerColor = CgColors.White, contentColor = CgColors.Black) {
-                    Icon(Icons.Filled.Call, contentDescription = "Call")
-                }
-                RoundKey(onClick = onAskDelete, size = 68.dp, containerColor = CgColors.Red) {
-                    Icon(Icons.Filled.Delete, contentDescription = "Delete conversation")
-                }
+                CgButton("Cancel", onCancelDelete, Modifier.weight(1f), kind = ButtonKind.OUTLINE)
+                CgButton("Delete", onConfirmDelete, Modifier.weight(1f), tone = ButtonTone.DANGER)
             }
+        } else {
+            ActionRow(
+                listOf(
+                    SheetAction("Mark read", Icons.Filled.DoneAll, onClick = onMarkRead),
+                    SheetAction("Block", Icons.Filled.Block, danger = true, onClick = onBlock),
+                ),
+            )
+            ActionRow(
+                listOf(
+                    SheetAction(if (quiet) "Move to inbox" else "Allow", Icons.Filled.Check, onClick = onAllow),
+                    SheetAction(ringLabel(ring), Icons.Filled.Notifications, onClick = onRing),
+                    SheetAction(muteLabel(ring), Icons.Filled.NotificationsOff, onClick = onMute),
+                ),
+            )
+            ActionRow(
+                listOf(
+                    SheetAction("Call", Icons.Filled.Call, onClick = onCall),
+                    SheetAction("Delete conversation", Icons.Filled.Delete, danger = true, onClick = onAskDelete),
+                ),
+            )
         }
     }
 }
@@ -918,49 +766,6 @@ private fun ringLabel(ring: SenderRing?): String = if (ring == SenderRing.RING) 
 
 /** The mute action's label. It reads as clearing the mute when this sender is muted. */
 private fun muteLabel(ring: SenderRing?): String = if (ring == SenderRing.MUTE) "Unmute" else "Mute sender"
-
-@Composable
-private fun SheetPill(
-    label: String,
-    icon: ImageVector?,
-    modifier: Modifier,
-    containerColor: Color = CgColors.SurfaceHigh,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier =
-            modifier
-                .height(54.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(containerColor)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = CgColors.White, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(10.dp))
-        }
-        Text(
-            text = label.uppercase(),
-            style = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp),
-            color = CgColors.White,
-            maxLines = 1,
-        )
-    }
-}
-
-@Composable
-private fun MsgDivider(indent: Boolean) {
-    Box(
-        Modifier
-            .fillMaxWidth()
-            .padding(start = if (indent) 80.dp else 0.dp)
-            .height(1.dp)
-            .background(CgColors.Divider),
-    )
-}
 
 private fun hasSmsPermission(
     context: Context,
