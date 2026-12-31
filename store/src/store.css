@@ -1,17 +1,11 @@
-/* Shared store-graphics styles. Fonts load from the app's own res/font folder (relative to store/src/). */
-@font-face { font-family: "Doto CG"; src: url("../../app/src/main/res/font/doto_black.ttf") format("truetype"); font-weight: 900; font-style: normal; }
-@font-face { font-family: "Doto CG"; src: url("../../app/src/main/res/font/doto_bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
-@font-face { font-family: "Space Mono CG"; src: url("../../app/src/main/res/font/space_mono_regular.ttf") format("truetype"); font-weight: 400; font-style: normal; }
-@font-face { font-family: "Space Mono CG"; src: url("../../app/src/main/res/font/space_mono_bold.ttf") format("truetype"); font-weight: 700; font-style: normal; }
+/* Shared store-graphics styles: Clear Air day colours and the app's own font (relative to store/src/). */
+@font-face { font-family: "Archivo"; src: url("../../app/src/main/res/font/archivo_variable.ttf") format("truetype"); font-weight: 100 900; font-stretch: 62% 125%; }
 
-:root {
-  --black: #000000;
-  --graphite: #1B1B1D;
-  --graphite-2: #2A2A2D;
-  --red: #D71921;
-  --white: #FFFFFF;
-  --mute: #9A9AA0;
-}
+:root { --paper: #FBF6EC; --ink: #2B2530; }
 
-html, body { margin: 0; padding: 0; background: var(--black); overflow: hidden; }
+html, body { margin: 0; padding: 0; background: var(--paper); overflow: hidden; }
 * { box-sizing: border-box; }
+h1 {
+  color: var(--ink); font-family: "Archivo", sans-serif; font-weight: 700; font-stretch: 114%;
+  letter-spacing: -0.035em; text-align: center;
+}
