@@ -6,24 +6,28 @@ import android.content.Intent
 import android.provider.ContactsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Message
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Report
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -31,9 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -50,27 +52,31 @@ import com.callguard.core.PhoneNumbers
 import com.callguard.identity.SourceKind
 import com.callguard.identity.confidence
 import com.callguard.ui.components.ActionSheet
+import com.callguard.ui.components.ButtonKind
+import com.callguard.ui.components.CgButton
+import com.callguard.ui.components.CgCard
+import com.callguard.ui.components.CgChip
 import com.callguard.ui.components.CgGutter
-import com.callguard.ui.components.CgLabel
-import com.callguard.ui.components.CgPill
-import com.callguard.ui.components.DotHeading
+import com.callguard.ui.components.CgTag
+import com.callguard.ui.components.EmptyState
 import com.callguard.ui.components.MonoRow
 import com.callguard.ui.components.OutcomeTag
 import com.callguard.ui.components.PillAvatar
-import com.callguard.ui.components.RedPill
+import com.callguard.ui.components.ScreenTitle
 import com.callguard.ui.components.SectionLetter
 import com.callguard.ui.components.SheetAction
 import com.callguard.ui.components.SheetOverlay
 import com.callguard.ui.components.SourceChip
+import com.callguard.ui.components.TagKind
+import com.callguard.ui.components.isLargeFont
 import com.callguard.ui.dayLabel
 import com.callguard.ui.displayNumber
 import com.callguard.ui.initialsOf
-import com.callguard.ui.label
 import com.callguard.ui.rememberPlaceCall
+import com.callguard.ui.screenLabel
 import com.callguard.ui.shareText
 import com.callguard.ui.startSafely
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.CgType
+import com.callguard.ui.theme.CgTheme
 import com.callguard.ui.timeLabel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -150,43 +156,22 @@ fun RecentsScreen(
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Spacer(Modifier.height(12.dp))
-            DotHeading(
-                text = "Recents",
-                style = CgType.Display,
-                modifier = Modifier.padding(horizontal = CgGutter),
-            )
-            CgLabel(
-                text = "${today.size} calls today · $todayBlocked blocked",
-                modifier = Modifier.padding(horizontal = CgGutter, vertical = 8.dp),
-            )
+            ScreenTitle("Recents", subtitle = "${today.size} calls today · $todayBlocked blocked")
             Row(
-                modifier = Modifier.padding(horizontal = CgGutter, vertical = 6.dp),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .selectableGroup()
+                        .padding(horizontal = CgGutter, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 RecentFilter.entries.forEach { option ->
-                    val on = option == filter
-                    CgPill(
-                        text = option.label,
-                        containerColor = if (on) CgColors.White else CgColors.Surface,
-                        contentColor = if (on) CgColors.Black else CgColors.TextDim,
-                        onClick = { filter = option },
-                    )
+                    CgChip(option.label, selected = option == filter, onClick = { filter = option })
                 }
             }
-            if (!hasLog) {
-                Row(
-                    modifier =
-                        Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = CgGutter, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    CgLabel("Phone call history is off")
-                    RedPill("Allow call log", onClick = { logPermission.launch(Manifest.permission.READ_CALL_LOG) })
-                }
-            }
+            val askForLog = { logPermission.launch(Manifest.permission.READ_CALL_LOG) }
+            if (!hasLog && recents.isNotEmpty()) LogOffCard(askForLog)
 
             LazyColumn(
                 modifier =
@@ -212,18 +197,14 @@ fun RecentsScreen(
                 }
                 if (recents.isEmpty()) {
                     item(key = "empty") {
-                        CgLabel(
-                            text = "No calls yet",
-                            modifier = Modifier.padding(horizontal = CgGutter, vertical = 24.dp),
-                        )
+                        if (hasLog) {
+                            EmptyState("No calls yet")
+                        } else {
+                            EmptyState("Phone call history is off", action = { CgButton("Allow call log", askForLog) })
+                        }
                     }
                 } else if (groups.isEmpty()) {
-                    item(key = "filtered") {
-                        CgLabel(
-                            text = "Nothing in this filter",
-                            modifier = Modifier.padding(horizontal = CgGutter, vertical = 24.dp),
-                        )
-                    }
+                    item(key = "filtered") { EmptyState("Nothing in this filter") }
                 }
             }
         }
@@ -258,7 +239,7 @@ fun RecentsScreen(
                                     spamRevision++
                                 }
                             },
-                            SheetAction("Block", Icons.Filled.Block) {
+                            SheetAction("Block", Icons.Filled.Block, danger = true) {
                                 sheetOpen = false
                                 n?.let(graph.settingsStore::block)
                             },
@@ -282,6 +263,17 @@ fun RecentsScreen(
     }
 }
 
+/** Shown above the rows while the phone's call log cannot be read. */
+@Composable
+private fun LogOffCard(onAllow: () -> Unit) {
+    CgCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Phone call history is off", style = CgTheme.type.small, color = CgTheme.colors.ink2)
+            CgButton("Allow call log", onAllow, Modifier.fillMaxWidth(), kind = ButtonKind.OUTLINE)
+        }
+    }
+}
+
 @Composable
 private fun RecentRow(
     call: RecentCall,
@@ -289,24 +281,42 @@ private fun RecentRow(
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
+    val missed = call.kind == CallKind.MISSED || call.guard?.outcome == "MISSED"
     MonoRow(
         title = call.name ?: "Unknown number",
-        titleColor = if (call.kind == CallKind.MISSED) CgColors.Red else CgColors.White,
+        titleColor = if (missed) CgTheme.colors.danger else CgTheme.colors.ink,
         subtitle = "${displayNumber(call.number)} · ${timeLabel(call.timestamp)}${durationSuffix(call.durationSec)}",
+        subtitleStyle = CgTheme.type.time,
         leading = { PillAvatar(initialsOf(call.name)) },
-        trailing = {
-            Column(horizontalAlignment = Alignment.End) {
-                CallTag(call, spam)
-                val guard = call.guard
-                if (guard != null && guard.source != SourceKind.NONE) {
-                    Spacer(Modifier.height(6.dp))
-                    SourceChip(guard.source.label(), guard.source.confidence.name)
-                }
-            }
-        },
+        trailing = { RowTags(call, spam) },
         onClick = onClick,
         onLongClick = onLongClick,
     )
+}
+
+/** The outcome tag, then the source tag. At a large font they sit side by side under the text, and wrap. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RowTags(
+    call: RecentCall,
+    spam: Boolean,
+) {
+    val tags: @Composable () -> Unit = {
+        CallTag(call, spam)
+        val guard = call.guard
+        if (guard != null && guard.source != SourceKind.NONE) {
+            SourceChip(guard.source.screenLabel(), guard.source.confidence.screenLabel())
+        }
+    }
+    if (isLargeFont()) {
+        FlowRow(
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) { tags() }
+    } else {
+        tags()
+    }
 }
 
 /** The tag for a row: spam, then CallGuard's outcome, then the phone's call type. */
@@ -315,15 +325,17 @@ private fun CallTag(
     call: RecentCall,
     spam: Boolean,
 ) {
-    val guard = call.guard
+    val outcome = call.guard?.outcome
     when {
-        spam -> RedPill("Spam", filled = false)
-        guard != null -> OutcomeTag(guard.outcome)
-        call.kind == CallKind.BLOCKED -> RedPill("Blocked")
-        call.kind == CallKind.MISSED -> RedPill("Missed", filled = false)
-        call.kind == CallKind.REJECTED -> CgPill("Rejected", containerColor = Color.Transparent, contentColor = CgColors.TextDim, borderColor = CgColors.TextFaint)
-        call.kind == CallKind.OUTGOING -> CgPill("Outgoing")
-        else -> CgPill("Incoming")
+        spam -> CgTag("Spam", kind = TagKind.DANGER)
+        outcome == "MISSED" -> CgTag("Missed", kind = TagKind.DANGER)
+        outcome == "OUTGOING" -> CgTag("Outgoing")
+        outcome != null -> OutcomeTag(outcome)
+        call.kind == CallKind.BLOCKED -> CgTag("Blocked", kind = TagKind.STRONG_DANGER)
+        call.kind == CallKind.MISSED -> CgTag("Missed", kind = TagKind.DANGER)
+        call.kind == CallKind.REJECTED -> CgTag("Rejected", kind = TagKind.QUIET)
+        call.kind == CallKind.OUTGOING -> CgTag("Outgoing")
+        else -> CgTag("Incoming")
     }
 }
 

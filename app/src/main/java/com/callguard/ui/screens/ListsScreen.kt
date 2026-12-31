@@ -2,22 +2,19 @@ package com.callguard.ui.screens
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,8 +22,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,28 +33,45 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.callguard.CallGuardApp
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
-import com.callguard.ui.components.RoundKey
+import com.callguard.ui.components.ButtonKind
+import com.callguard.ui.components.CgButton
+import com.callguard.ui.components.CgDialog
+import com.callguard.ui.components.CgFab
+import com.callguard.ui.components.CgFabListPadding
+import com.callguard.ui.components.CgGutter
+import com.callguard.ui.components.CgIconButton
+import com.callguard.ui.components.DotHeading
+import com.callguard.ui.components.EmptyState
+import com.callguard.ui.components.FontScaleCap
+import com.callguard.ui.components.MonoRow
+import com.callguard.ui.components.PillAvatar
+import com.callguard.ui.components.SearchField
+import com.callguard.ui.components.SectionLetter
+import com.callguard.ui.components.SegmentedControl
+import com.callguard.ui.components.TITLE_FONT_CAP
+import com.callguard.ui.components.isLargeFont
 import com.callguard.ui.displayNumber
 import com.callguard.ui.initialsOf
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.CgType
+import com.callguard.ui.theme.CgTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-private enum class LstKind { ALLOW, BLOCK }
+private enum class LstKind(
+    val label: String,
+    val caption: String,
+) {
+    ALLOW("Allow", "Always ring & text through"),
+    BLOCK("Block", "Never ring, never text"),
+}
 
 /** The allow and block lists. Opened from the Guard screen; [onBack] returns to it. */
 @Composable
@@ -91,96 +103,52 @@ fun ListsScreen(onBack: () -> Unit = {}) {
                 n.contains(query, ignoreCase = true)
         }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Spacer(Modifier.height(28.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            RoundKey(onClick = onBack, size = 44.dp, outlined = true) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Spacer(Modifier.width(14.dp))
-            Text("LISTS", style = CgType.Display, color = CgColors.White)
-        }
-        Spacer(Modifier.height(20.dp))
-
-        LstKindSegmented(
-            selected = kind,
-            allowLabel = "ALLOW · ${allowList.size}",
-            blockLabel = "BLOCK · ${blockList.size}",
-            onSelect = {
+    val header: @Composable () -> Unit = {
+        LstHeader(
+            kind = kind,
+            allowCount = allowList.size,
+            blockCount = blockList.size,
+            query = query,
+            total = visible.size,
+            note = note,
+            onBack = onBack,
+            onKind = {
                 kind = it
                 note = null
             },
-        )
-        Spacer(Modifier.height(16.dp))
-
-        LstSearchRow(
-            query = query,
             onQuery = { query = it },
-            onAdd = { showAdd = true },
         )
-        Spacer(Modifier.height(14.dp))
+    }
+    // At a large font the header leaves no room for the rows, so it scrolls with them.
+    val large = isLargeFont()
 
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = if (kind == LstKind.ALLOW) "ALWAYS RING & TEXT THROUGH" else "NEVER RING, NEVER TEXT",
-                style = CgType.RowSub.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                color = CgColors.TextDim,
-                modifier = Modifier.weight(1f),
-            )
-            Box(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .border(1.dp, CgColors.TextFaint, RoundedCornerShape(50))
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize()) {
+            if (!large) header()
+            LazyColumn(
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = CgFabListPadding),
             ) {
-                Text(
-                    text = "TOTAL ${visible.size}",
-                    style = CgType.Label.copy(fontSize = 9.sp, letterSpacing = 1.sp),
-                    color = CgColors.TextDim,
-                )
-            }
-        }
-
-        note?.let {
-            Text(
-                text = it,
-                style = CgType.RowSub.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                color = CgColors.White,
-                modifier = Modifier.padding(top = 10.dp),
-            )
-        }
-        Spacer(Modifier.height(6.dp))
-
-        LazyColumn(
-            modifier = Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(bottom = 120.dp),
-        ) {
-            if (visible.isEmpty()) {
-                item {
-                    Text(
-                        text = "NOTHING HERE",
-                        style = CgType.Label,
-                        color = CgColors.TextFaint,
-                        modifier = Modifier.fillMaxWidth().padding(top = 48.dp),
+                // An Int key: the rows are keyed by their String, so no sender ID can take it.
+                if (large) item(key = 0) { header() }
+                if (visible.isEmpty()) {
+                    item { EmptyState("Nothing here") }
+                }
+                items(items = visible, key = { it }) { number ->
+                    LstRowItem(
+                        number = number,
+                        name = names[number],
+                        onRemove = { graph.settingsStore.unlist(PhoneNumber(number)) },
                     )
                 }
             }
-            items(items = visible, key = { it }) { number ->
-                LstRowItem(
-                    number = number,
-                    name = names[number],
-                    kind = kind,
-                    onRemove = { graph.settingsStore.unlist(PhoneNumber(number)) },
-                )
-                Box(
-                    Modifier
-                        .fillMaxWidth()
-                        .padding(start = 60.dp)
-                        .height(1.dp)
-                        .background(CgColors.Divider),
-                )
-            }
         }
+        CgFab(
+            icon = Icons.Filled.Add,
+            contentDescription = "Add number",
+            onClick = { showAdd = true },
+            modifier = Modifier.align(Alignment.BottomEnd),
+        )
     }
 
     if (showAdd) {
@@ -195,7 +163,8 @@ fun ListsScreen(onBack: () -> Unit = {}) {
                 val moved = number.e164 in fromList
                 if (target == LstKind.ALLOW) graph.settingsStore.allow(number) else graph.settingsStore.block(number)
                 val label = displayNumber(number.e164)
-                note = if (moved) "MOVED $label FROM ${from.name} TO ${target.name}" else "ADDED $label TO ${target.name}"
+                val to = target.label
+                note = if (moved) "Moved $label from ${from.label} to $to" else "Added $label to $to"
                 kind = target
                 showAdd = false
             },
@@ -204,128 +173,42 @@ fun ListsScreen(onBack: () -> Unit = {}) {
 }
 
 @Composable
-private fun LstKindSegmented(
-    selected: LstKind,
-    allowLabel: String,
-    blockLabel: String,
-    onSelect: (LstKind) -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(50))
-            .background(CgColors.Surface)
-            .padding(4.dp),
-    ) {
-        LstKindSegment(
-            kind = LstKind.ALLOW,
-            label = allowLabel,
-            selected = selected == LstKind.ALLOW,
-            modifier = Modifier.weight(1f),
-            onClick = { onSelect(LstKind.ALLOW) },
-        )
-        LstKindSegment(
-            kind = LstKind.BLOCK,
-            label = blockLabel,
-            selected = selected == LstKind.BLOCK,
-            modifier = Modifier.weight(1f),
-            onClick = { onSelect(LstKind.BLOCK) },
-        )
-    }
-}
-
-@Composable
-private fun LstKindSegment(
+private fun LstHeader(
     kind: LstKind,
-    label: String,
-    selected: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val bg =
-        when {
-            !selected -> Color.Transparent
-            kind == LstKind.BLOCK -> CgColors.Red
-            else -> CgColors.White
-        }
-    val fg =
-        when {
-            !selected -> CgColors.TextDim
-            kind == LstKind.BLOCK -> CgColors.White
-            else -> CgColors.Black
-        }
-    Box(
-        modifier
-            .clip(RoundedCornerShape(50))
-            .background(bg)
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(text = label, style = CgType.Label, color = fg)
-    }
-}
-
-@Composable
-private fun LstSearchRow(
+    allowCount: Int,
+    blockCount: Int,
     query: String,
+    total: Int,
+    note: String?,
+    onBack: () -> Unit,
+    onKind: (LstKind) -> Unit,
     onQuery: (String) -> Unit,
-    onAdd: () -> Unit,
 ) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Row(
-            Modifier
-                .weight(1f)
-                .height(52.dp)
-                .clip(RoundedCornerShape(50))
-                .background(CgColors.Surface)
-                .padding(horizontal = 18.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Search,
-                contentDescription = null,
-                tint = CgColors.TextDim,
-                modifier = Modifier.size(20.dp),
-            )
-            Spacer(Modifier.width(12.dp))
-            BasicTextField(
-                value = query,
-                onValueChange = onQuery,
-                singleLine = true,
-                textStyle = CgType.Row.copy(color = CgColors.White, fontSize = 13.sp),
-                cursorBrush = SolidColor(CgColors.White),
-                modifier = Modifier.fillMaxWidth(),
-                decorationBox = { inner ->
-                    Box {
-                        if (query.isEmpty()) {
-                            Text(
-                                text = "SEARCH NAME OR NUMBER",
-                                style = CgType.Row.copy(fontSize = 12.sp),
-                                color = CgColors.TextFaint,
-                            )
-                        }
-                        inner()
-                    }
-                },
-            )
+    val gutter = Modifier.padding(horizontal = CgGutter)
+    Column(Modifier.fillMaxWidth()) {
+        CgIconButton(
+            icon = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = "Back",
+            onClick = onBack,
+            modifier = Modifier.padding(start = 8.dp, top = 12.dp),
+        )
+        FontScaleCap(TITLE_FONT_CAP) { DotHeading("Lists", gutter) }
+        Spacer(Modifier.height(12.dp))
+        SegmentedControl(
+            options = listOf("${LstKind.ALLOW.label} · $allowCount", "${LstKind.BLOCK.label} · $blockCount"),
+            selected = kind.ordinal,
+            onSelect = { onKind(LstKind.entries[it]) },
+            modifier = gutter,
+        )
+        SectionLetter(kind.caption)
+        SearchField(value = query, onValueChange = onQuery, hint = "Search name or number", modifier = gutter)
+        Spacer(Modifier.height(8.dp))
+        Text("Total $total", gutter, style = CgTheme.type.label, color = CgTheme.colors.ink2)
+        if (note != null) {
+            Spacer(Modifier.height(12.dp))
+            Text(note, gutter, style = CgTheme.type.small, color = CgTheme.colors.ink2)
         }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier
-                .size(52.dp)
-                .clip(CircleShape)
-                .background(CgColors.Red)
-                .clickable(onClick = onAdd),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Add number",
-                tint = CgColors.White,
-                modifier = Modifier.size(24.dp),
-            )
-        }
+        Spacer(Modifier.height(8.dp))
     }
 }
 
@@ -333,7 +216,6 @@ private fun LstSearchRow(
 private fun LstRowItem(
     number: String,
     name: String?,
-    kind: LstKind,
     onRemove: () -> Unit,
 ) {
     val isSenderId = number.any { it.isLetter() }
@@ -343,70 +225,21 @@ private fun LstRowItem(
             isSenderId -> number.take(2)
             else -> "#"
         }
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            Modifier
-                .size(width = 46.dp, height = 30.dp)
-                .clip(RoundedCornerShape(50))
-                .background(CgColors.SurfaceHigh)
-                .border(
-                    1.5.dp,
-                    if (kind == LstKind.ALLOW) CgColors.White else CgColors.Red,
-                    RoundedCornerShape(50),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = initials,
-                style = CgType.Title.copy(fontSize = 12.sp, lineHeight = 14.sp, letterSpacing = 0.5.sp),
-                color = CgColors.White,
-            )
-        }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                text = name ?: displayNumber(number),
-                style = CgType.Row,
-                color = CgColors.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(Modifier.height(3.dp))
-            Text(
-                text =
-                    when {
-                        isSenderId -> "SENDER ID"
-                        name != null -> displayNumber(number)
-                        else -> "NOT IN CONTACTS"
-                    },
-                style = CgType.RowSub.copy(fontSize = 11.sp),
-                color = CgColors.TextDim,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Spacer(Modifier.width(10.dp))
-        Box(
-            Modifier
-                .size(34.dp)
-                .clip(CircleShape)
-                .background(CgColors.Surface)
-                .clickable(onClick = onRemove),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Close,
-                contentDescription = "Remove",
-                tint = CgColors.TextDim,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
+    MonoRow(
+        title = name ?: displayNumber(number),
+        subtitle =
+            when {
+                isSenderId -> "Sender ID"
+                name != null -> displayNumber(number)
+                else -> "Not in contacts"
+            },
+        leading = { PillAvatar(initials) },
+        end = {
+            // The icon sits on the gutter and the row stays 64 dp high: the touch target reaches past both.
+            val overhang = Modifier.offset(x = 12.dp).height(40.dp).wrapContentHeight(unbounded = true)
+            CgIconButton(Icons.Filled.Close, "Remove", onRemove, overhang)
+        },
+    )
 }
 
 @Composable
@@ -421,74 +254,47 @@ private fun LstAddDialog(
     var target by remember { mutableStateOf(initialKind) }
     var error by remember { mutableStateOf<String?>(null) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Column(
-            Modifier
-                .fillMaxWidth(0.9f)
-                .clip(RoundedCornerShape(28.dp))
-                .background(CgColors.Surface)
-                .padding(22.dp),
-        ) {
-            Text("ADD NUMBER", style = CgType.Title, color = CgColors.White)
-            Spacer(Modifier.height(16.dp))
-            LstKindSegmented(
-                selected = target,
-                allowLabel = "ALLOW",
-                blockLabel = "BLOCK",
-                onSelect = { target = it },
-            )
-            Spacer(Modifier.height(18.dp))
-            LstDialogField(
-                label = "NUMBER OR SENDER ID",
-                value = number,
-                keyboard = KeyboardType.Phone,
-                onValue = {
-                    number = it
-                    error = null
+    CgDialog(
+        title = "Add Number",
+        onDismiss = onDismiss,
+        buttons = {
+            CgButton("Cancel", onDismiss, kind = ButtonKind.TEXT)
+            CgButton(
+                text = "Add",
+                onClick = {
+                    val parsed = PhoneNumbers.normalize(number)
+                    val same = if (target == LstKind.ALLOW) allowList else blockList
+                    error =
+                        when {
+                            parsed == null -> "Enter a phone number or sender ID"
+                            parsed.e164 in same -> "Already in ${target.label}"
+                            else -> null
+                        }
+                    if (parsed != null && error == null) onConfirm(parsed, target)
                 },
+                small = true,
             )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = error ?: " ",
-                style = CgType.RowSub.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                color = CgColors.Red,
-            )
-            Spacer(Modifier.height(12.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "CANCEL",
-                    style = CgType.Label,
-                    color = CgColors.TextDim,
-                    modifier = Modifier.clickable(onClick = onDismiss).padding(12.dp),
-                )
-                Spacer(Modifier.width(8.dp))
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(CgColors.White)
-                        .clickable {
-                            val parsed = PhoneNumbers.normalize(number)
-                            val same = if (target == LstKind.ALLOW) allowList else blockList
-                            error =
-                                when {
-                                    parsed == null -> "ENTER A PHONE NUMBER OR SENDER ID"
-                                    parsed.e164 in same -> "ALREADY IN ${target.name}"
-                                    else -> null
-                                }
-                            if (parsed != null && error == null) onConfirm(parsed, target)
-                        }.padding(horizontal = 22.dp, vertical = 12.dp),
-                ) {
-                    Text(text = "ADD", style = CgType.Label, color = CgColors.Black)
-                }
-            }
-        }
+        },
+    ) {
+        Spacer(Modifier.height(4.dp))
+        SegmentedControl(
+            options = LstKind.entries.map { it.label },
+            selected = target.ordinal,
+            onSelect = { target = LstKind.entries[it] },
+        )
+        Spacer(Modifier.height(16.dp))
+        LstDialogField(
+            label = "Number or Sender ID",
+            value = number,
+            keyboard = KeyboardType.Phone,
+            onValue = {
+                number = it
+                error = null
+            },
+        )
+        Spacer(Modifier.height(6.dp))
+        // The line keeps its place without an error, so the buttons do not move.
+        Text(error ?: " ", style = CgTheme.type.small, color = CgTheme.colors.danger)
     }
 }
 
@@ -499,26 +305,33 @@ private fun LstDialogField(
     keyboard: KeyboardType,
     onValue: (String) -> Unit,
 ) {
+    val colors = CgTheme.colors
+    val shape = RoundedCornerShape(16.dp)
     Column {
-        Text(
-            text = label,
-            style = CgType.Label.copy(fontSize = 9.sp, letterSpacing = 1.2.sp),
-            color = CgColors.TextDim,
-        )
-        Spacer(Modifier.height(6.dp))
+        Text(label, style = CgTheme.type.label, color = colors.ink2)
+        Spacer(Modifier.height(8.dp))
         BasicTextField(
             value = value,
-            onValueChange = onValue,
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = keyboard),
-            textStyle = CgType.Row.copy(color = CgColors.White, fontSize = 14.sp),
-            cursorBrush = SolidColor(CgColors.White),
-            modifier =
-                Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(50))
-                    .background(CgColors.SurfaceHigh)
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
+            // At a large font the field wraps, so that a number shows in full. It still holds one line of text.
+            onValueChange = { onValue(it.replace("\n", "")) },
+            singleLine = !isLargeFont(),
+            keyboardOptions = KeyboardOptions(keyboardType = keyboard, imeAction = ImeAction.Done),
+            textStyle = CgTheme.type.number.copy(color = colors.ink),
+            cursorBrush = SolidColor(colors.spark),
+            modifier = Modifier.fillMaxWidth(),
+            decorationBox = { field ->
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 52.dp)
+                        .clip(shape)
+                        .background(colors.paper)
+                        .border(1.dp, colors.edge, shape)
+                        .padding(horizontal = 18.dp, vertical = 16.dp),
+                ) {
+                    field()
+                }
+            },
         )
     }
 }
