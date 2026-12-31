@@ -188,29 +188,6 @@ object CgColors {
         get() = CgTheme.colors.caution
 }
 
-/** Dot-matrix display face for names, numbers, and headings. */
-val DotFont =
-    FontFamily(
-        Font(R.font.doto_bold, FontWeight.Bold),
-        Font(R.font.doto_black, FontWeight.Black),
-    )
-
-/** Monospaced face for list rows and labels (set in caps with wide tracking). */
-val MonoFont =
-    FontFamily(
-        Font(R.font.space_mono_regular, FontWeight.Normal),
-        Font(R.font.space_mono_bold, FontWeight.Bold),
-    )
-
-object CgType {
-    val DisplayXL = TextStyle(fontFamily = DotFont, fontWeight = FontWeight.Black, fontSize = 44.sp, lineHeight = 48.sp, letterSpacing = 2.sp)
-    val Display = TextStyle(fontFamily = DotFont, fontWeight = FontWeight.Black, fontSize = 34.sp, lineHeight = 38.sp, letterSpacing = 1.sp)
-    val Title = TextStyle(fontFamily = DotFont, fontWeight = FontWeight.Black, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = 1.sp)
-    val Row = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Normal, fontSize = 14.sp, letterSpacing = 2.sp)
-    val RowSub = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Normal, fontSize = 12.sp, letterSpacing = 1.sp)
-    val Label = TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = 1.5.sp)
-}
-
 /** Archivo with its `wdth` axis at [width], in each weight the styles use. */
 @OptIn(ExperimentalTextApi::class)
 private fun archivo(width: Float): FontFamily =
