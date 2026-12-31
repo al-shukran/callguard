@@ -315,18 +315,19 @@ fun RedPill(
     dashed: Boolean = false,
     onClick: (() -> Unit)? = null,
 ) {
+    val red = CgColors.Red
     when {
         filled -> CgPill(text, modifier, containerColor = CgColors.Red, contentColor = CgColors.White, onClick = onClick)
-        dashed -> CgPill(text, modifier.dashedRedOutline(), containerColor = Color.Transparent, contentColor = CgColors.Red, onClick = onClick)
+        dashed -> CgPill(text, modifier.dashedRedOutline(red), Color.Transparent, contentColor = red, onClick = onClick)
         else -> CgPill(text, modifier, containerColor = Color.Transparent, contentColor = CgColors.Red, borderColor = CgColors.Red, onClick = onClick)
     }
 }
 
-private fun Modifier.dashedRedOutline(): Modifier =
+private fun Modifier.dashedRedOutline(color: Color): Modifier =
     drawBehind {
         val stroke = 1.dp.toPx()
         drawRoundRect(
-            color = CgColors.Red,
+            color = color,
             topLeft = Offset(stroke / 2f, stroke / 2f),
             size = Size(size.width - stroke, size.height - stroke),
             cornerRadius = CornerRadius(size.height / 2f),

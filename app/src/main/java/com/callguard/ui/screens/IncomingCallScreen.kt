@@ -113,16 +113,17 @@ fun IncomingCallScreen(
         }
     val pillText = if (spam) "LIKELY SPAM · ${live?.spam?.score ?: 87}" else "is calling…"
 
+    val background = CgColors.Black
     Column(
         modifier =
             Modifier
                 .fillMaxSize()
-                .background(CgColors.Black)
+                .background(background)
                 .drawBehind {
                     drawRect(
                         brush =
                             Brush.radialGradient(
-                                colors = listOf(glow, CgColors.Black),
+                                colors = listOf(glow, background),
                                 center = Offset(size.width / 2f, 0f),
                                 radius = size.height * 0.6f,
                             ),
@@ -227,13 +228,14 @@ private fun CallerSourceLabel(
     modifier: Modifier = Modifier,
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        val dot = CgColors.White
         Canvas(Modifier.size(9.dp)) {
             drawCircle(
-                color = CgColors.White,
+                color = dot,
                 radius = size.minDimension / 2f - 0.5.dp.toPx(),
                 style = Stroke(width = 1.dp.toPx()),
             )
-            drawCircle(color = CgColors.White, radius = 1.5.dp.toPx())
+            drawCircle(color = dot, radius = 1.5.dp.toPx())
         }
         Spacer(Modifier.width(8.dp))
         Text(
