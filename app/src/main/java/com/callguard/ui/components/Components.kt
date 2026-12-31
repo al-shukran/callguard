@@ -468,7 +468,8 @@ fun CgCard(
  * List row: an optional [leading] slot (avatar), title, subtitle and [trailing] (time, tags), right-aligned. At a
  * large font [trailing] moves under the text, and [end] (a switch or an X button) stays. [below] is a second line at
  * the end side. [inCard] takes the card padding. [titleColor] lets a row flag itself, such as a missed call. The
- * subtitle is one line, and wraps at a large font unless [subtitleMaxLines] limits it.
+ * subtitle is one line, and wraps at a large font unless [subtitleMaxLines] limits it. The parts are centred against
+ * each other, or with [topAligned] all start at the top of the row, so a tall end column lines up with the title.
  */
 @Composable
 fun MonoRow(
@@ -487,6 +488,7 @@ fun MonoRow(
     below: (@Composable RowScope.() -> Unit)? = null,
     end: (@Composable () -> Unit)? = null,
     subtitleMaxLines: Int? = null,
+    topAligned: Boolean = false,
 ) {
     val large = isLargeFont()
     val side = if (inCard) 16.dp else CgGutter
@@ -495,7 +497,7 @@ fun MonoRow(
             Row(
                 modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = side, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = if (topAligned) Alignment.Top else Alignment.CenterVertically,
             ) {
                 leading?.invoke()
                 Column(modifier = Modifier.weight(1f)) {

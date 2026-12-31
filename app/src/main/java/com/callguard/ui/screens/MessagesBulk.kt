@@ -1,30 +1,39 @@
 package com.callguard.ui.screens
 
 import android.content.Context
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DoneAll
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.setValue
@@ -33,12 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.callguard.AppGraph
 import com.callguard.messaging.ListFilter
 import com.callguard.messaging.MessageNotifier
@@ -47,21 +55,29 @@ import com.callguard.messaging.isDefaultSmsApp
 import com.callguard.messaging.kindLabel
 import com.callguard.spam.classify.SmsKind
 import com.callguard.ui.components.ButtonKind
+import com.callguard.ui.components.ButtonTone
 import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgChip
+import com.callguard.ui.components.CgDivider
 import com.callguard.ui.components.CgGutter
-import com.callguard.ui.theme.CgColors
+import com.callguard.ui.components.CgIconButton
+import com.callguard.ui.components.CgMenu
+import com.callguard.ui.components.CgMenuItem
+import com.callguard.ui.components.FontScaleCap
+import com.callguard.ui.components.SMALL_FONT_CAP
+import com.callguard.ui.components.TITLE_FONT_CAP
+import com.callguard.ui.components.TopBar
+import com.callguard.ui.components.pressScale
 import com.callguard.ui.theme.CgTheme
-import com.callguard.ui.theme.CgType
-import com.callguard.ui.theme.MonoFont
 
-/** Bottom space the list keeps while the selection bar covers its end. The bar grows when it asks for confirmation. */
-internal val selectionBarClearance: Dp = 220.dp
-
-private const val DISABLED_ALPHA = 0.4f
+/** spec.md, "Components": how faint a disabled control is. */
+private const val DISABLED_ALPHA = 0.38f
 
 /** The side padding of a link button. */
 private val LINK_SIDE = 4.dp
+
+/** The gap between the More menu and the bar it opens above. */
+private val MENU_GAP = 4.dp
 
 /**
  * Selection mode of the Messages list. While it is on, the picked rows take one bulk action. A row is picked by its
@@ -151,65 +167,88 @@ internal fun FilterBar(
     }
 }
 
-/**
- * The caption line under the tabs. It says what the tab holds, and Select sits at its right end. While selecting, it
- * shows the chosen count, with ALL (choose every visible row, or clear them when all are chosen) and DONE.
- */
+/** The caption line under the tabs. It says what the tab holds, and Select sits at its right end. */
 @Composable
 internal fun TabCaption(
     caption: String,
-    selecting: Boolean,
-    chosenCount: Int,
     onStartSelect: () -> Unit,
-    onSelectAll: () -> Unit,
-    onDoneSelect: () -> Unit,
 ) {
-    val style = CgTheme.type.small
     Row(
         // The link button pads its words, so the end gutter is that much smaller.
         Modifier.fillMaxWidth().padding(start = CgGutter, end = CgGutter - LINK_SIDE),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selecting) {
-            Text("$chosenCount SELECTED", Modifier.weight(1f), color = CgTheme.colors.ink, style = style)
-            CaptionAction("ALL", onSelectAll)
-            CaptionAction("DONE", onDoneSelect)
-        } else {
-            Text(caption, Modifier.weight(1f).padding(vertical = 8.dp), color = CgTheme.colors.ink2, style = style)
-            CaptionAction("Select", onStartSelect)
-        }
+        Text(
+            text = caption,
+            modifier = Modifier.weight(1f).padding(vertical = 8.dp),
+            color = CgTheme.colors.ink2,
+            style = CgTheme.type.small,
+        )
+        CaptionAction("Select", onStartSelect)
     }
+}
+
+/**
+ * The bar that takes the place of the title and the search while picking: Done, the chosen count and Select all. It
+ * draws nothing outside selection mode.
+ */
+@Composable
+internal fun SelectTopBar(
+    selection: Selection,
+    visible: List<ListRow>,
+) {
+    if (!selection.active) return
+    TopBar(
+        title = "${selection.chosen(visible).size} selected",
+        selecting = true,
+        navigation = { CgIconButton(Icons.Filled.Close, "Done", { selection.stop() }, tint = CgTheme.colors.ink) },
+        actions = {
+            // The words end at the gutter: the bar pads 8 dp and the link button 4 dp.
+            FontScaleCap(TITLE_FONT_CAP) {
+                CaptionAction(
+                    "Select all",
+                    { selection.toggleAll(visible) },
+                    Modifier.padding(end = CgGutter - 8.dp - LINK_SIDE),
+                )
+            }
+        },
+    )
 }
 
 @Composable
 private fun CaptionAction(
     label: String,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    CgButton(label, onClick, Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), kind = ButtonKind.LINK)
+    CgButton(label, onClick, modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), kind = ButtonKind.LINK)
 }
 
-/** The round mark that replaces a row's avatar in selection mode: a white check when picked, a faint ring when not. */
+/** The round mark before a row's avatar in selection mode: a check when picked, a ring when not. */
 @Composable
 internal fun SelectionMark(selected: Boolean) {
-    Box(
-        Modifier
-            .size(40.dp)
-            .clip(CircleShape)
-            .background(if (selected) CgColors.White else Color.Transparent)
-            .border(1.dp, if (selected) CgColors.White else CgColors.TextFaint, CircleShape),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (selected) {
-            Icon(Icons.Filled.Check, contentDescription = null, tint = CgColors.Black, modifier = Modifier.size(20.dp))
+    val colors = CgTheme.colors
+    Box(Modifier.width(40.dp), contentAlignment = Alignment.TopCenter) {
+        Box(
+            Modifier
+                .testTag("selection-mark")
+                .size(28.dp)
+                .clip(CircleShape)
+                .background(if (selected) colors.primary else Color.Transparent)
+                .border(1.dp, if (selected) colors.primary else colors.edge, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (selected) {
+                Icon(Icons.Filled.Check, null, tint = colors.onPrimary, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }
 
 /**
- * The bottom bar in selection mode. It acts on the chosen rows, in two rows: READ, BLOCK and ALLOW (INBOX on the quiet
- * tab), then SPAM, NOT SPAM and DELETE. DELETE asks first. The second row then gives way to Cancel and Delete, so
- * only one red element shows. Every action is disabled while no row is chosen.
+ * The bar above the tab bar in selection mode. It acts on the chosen rows: Mark read, Block, Delete, and More, which
+ * opens Allow sender (Move to inbox on the quiet tab), Mark as spam and Not spam. Delete asks first, in the bar.
+ * Every action is disabled while no row is chosen.
  */
 @Composable
 internal fun SelectionBar(
@@ -227,83 +266,87 @@ internal fun SelectionBar(
     onCancelDelete: () -> Unit,
 ) {
     val enabled = chosen > 0
-    Column(
-        modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(CgColors.Surface)
-            .padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(
-            Modifier
-                .padding(top = 12.dp)
-                .size(width = 32.dp, height = 4.dp)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(CgColors.TextFaint),
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            BulkPill("Read", Modifier.weight(1f), enabled, onClick = onRead)
-            BulkPill("Block", Modifier.weight(1f), enabled, onClick = onBlock)
-            BulkPill(if (quiet) "Inbox" else "Allow", Modifier.weight(1f), enabled, onClick = onAllow)
-        }
-        Spacer(Modifier.height(8.dp))
+    var menuOpen by remember { mutableStateOf(false) }
+    Column(modifier.testTag("selection-bar").fillMaxWidth().background(CgTheme.colors.island)) {
+        CgDivider()
         if (confirming) {
-            val noun = if (chosen == 1) "CONVERSATION" else "CONVERSATIONS"
-            Text(
-                text = "DELETE $chosen $noun? TEXTS LEAVE THIS PHONE.",
-                style = CgType.RowSub.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-                color = CgColors.TextDim,
-            )
-            Spacer(Modifier.height(10.dp))
-            // One red element only: the confirm button. Cancel stays neutral.
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BulkPill("Cancel", Modifier.weight(1f), enabled = true, onClick = onCancelDelete)
-                BulkPill(
-                    "Delete",
-                    Modifier.weight(1f),
-                    enabled,
-                    containerColor = CgColors.Red,
-                    onClick = onConfirmDelete,
-                )
-            }
+            ConfirmBulkDelete(chosen, onConfirmDelete, onCancelDelete)
         } else {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                BulkPill("Spam", Modifier.weight(1f), enabled, onClick = onSpam)
-                BulkPill("Not spam", Modifier.weight(1f), enabled, onClick = onNotSpam)
-                BulkPill("Delete", Modifier.weight(1f), enabled, containerColor = CgColors.Red, onClick = onAskDelete)
+            Box {
+                Row(Modifier.fillMaxWidth().padding(8.dp)) {
+                    BarAction("Mark read", Icons.Filled.DoneAll, enabled, onRead)
+                    BarAction("Block", Icons.Filled.Block, enabled, onBlock)
+                    BarAction("Delete", Icons.Filled.Delete, enabled, onAskDelete, danger = true)
+                    BarAction("More", Icons.Filled.MoreVert, enabled, { menuOpen = true })
+                }
+                // A point just above the end of the bar, so the menu opens upwards from the bar and not over it.
+                Box(Modifier.align(Alignment.TopEnd).offset(y = -MENU_GAP).padding(end = 8.dp)) {
+                    CgMenu(expanded = menuOpen, onDismiss = { menuOpen = false }) {
+                        CgMenuItem(if (quiet) "Move to inbox" else "Allow sender", onAllow)
+                        CgMenuItem("Mark as spam", onSpam)
+                        CgMenuItem("Not spam", onNotSpam)
+                    }
+                }
             }
         }
     }
 }
 
-/** A pill button for the selection bar, styled like the sheet pills. Disabled, it dims and ignores taps. */
+/** One action of the selection bar: its icon over its label. Disabled, it dims and ignores taps. */
 @Composable
-private fun BulkPill(
+private fun RowScope.BarAction(
     label: String,
-    modifier: Modifier,
+    icon: ImageVector,
     enabled: Boolean,
-    containerColor: Color = CgColors.SurfaceHigh,
     onClick: () -> Unit,
+    danger: Boolean = false,
 ) {
-    Box(
+    val color = if (danger) CgTheme.colors.danger else CgTheme.colors.ink
+    val source = remember { MutableInteractionSource() }
+    Column(
         modifier =
-            modifier
-                .height(48.dp)
+            Modifier
+                .weight(1f)
+                .pressScale(source)
                 .alpha(if (enabled) 1f else DISABLED_ALPHA)
-                .clip(RoundedCornerShape(percent = 50))
-                .background(containerColor)
-                .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
+                .clickable(
+                    interactionSource = source,
+                    indication = LocalIndication.current,
+                    enabled = enabled,
+                    role = Role.Button,
+                    onClick = onClick,
+                ).heightIn(min = 56.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+    ) {
+        Icon(icon, contentDescription = null, tint = color)
+        FontScaleCap(SMALL_FONT_CAP) {
+            Text(label, style = CgTheme.type.label, color = color, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** The question the bar asks before it deletes, with Cancel and Delete. */
+@Composable
+private fun ConfirmBulkDelete(
+    chosen: Int,
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    val noun = if (chosen == 1) "conversation" else "conversations"
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = CgGutter, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
-            text = label.uppercase(),
-            style =
-                TextStyle(fontFamily = MonoFont, fontWeight = FontWeight.Bold, fontSize = 12.sp, letterSpacing = 1.sp),
-            color = CgColors.White,
-            maxLines = 1,
+            text = "Delete $chosen $noun? Texts leave this phone.",
+            style = CgTheme.type.small,
+            color = CgTheme.colors.danger,
         )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            CgButton("Cancel", onCancel, Modifier.weight(1f), kind = ButtonKind.OUTLINE)
+            CgButton("Delete", onConfirm, Modifier.weight(1f), tone = ButtonTone.DANGER, enabled = chosen > 0)
+        }
     }
 }
 
