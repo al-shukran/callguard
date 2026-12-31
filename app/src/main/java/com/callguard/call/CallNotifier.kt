@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.callguard.R
+import com.callguard.screening.notificationNumber
 
 /**
  * The notifications that stand for calls. A ringing call gets a CallStyle notification with Answer and Decline; its
@@ -105,7 +107,8 @@ object CallNotifier {
         val builder =
             Notification
                 .Builder(context, CHANNEL_ONGOING)
-                .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+                .setSmallIcon(R.drawable.ic_stat_call)
+                .setColor(context.getColor(R.color.notification_accent))
                 .setCategory(Notification.CATEGORY_CALL)
                 .setContentIntent(openUi(context, call.id))
                 .setOngoing(true)
@@ -129,7 +132,8 @@ object CallNotifier {
     fun ended(context: Context): Notification =
         Notification
             .Builder(context, CHANNEL_ONGOING)
-            .setSmallIcon(android.R.drawable.stat_sys_phone_call)
+            .setSmallIcon(R.drawable.ic_stat_call)
+            .setColor(context.getColor(R.color.notification_accent))
             .setContentTitle("Call ended")
             .setOngoing(true)
             .build()
@@ -142,7 +146,8 @@ object CallNotifier {
         val builder =
             Notification
                 .Builder(context, presentation.channelId)
-                .setSmallIcon(android.R.drawable.sym_call_incoming)
+                .setSmallIcon(R.drawable.ic_stat_ringing)
+                .setColor(context.getColor(R.color.notification_accent))
                 .setCategory(Notification.CATEGORY_CALL)
                 .setContentIntent(openUi(context, call.id))
                 .setOnlyAlertOnce(true)
@@ -174,7 +179,10 @@ object CallNotifier {
             .build()
 
     /** The name when known, otherwise the number as it is shown on screen. */
-    private fun titleOf(call: CallState): String = call.name ?: call.displayNumber
+    private fun titleOf(call: CallState): String {
+        val number = if (call.hidden) call.displayNumber else notificationNumber(call.number)
+        return call.name ?: number
+    }
 
     private fun subtitleOf(call: CallState): String =
         when (call.phase) {
