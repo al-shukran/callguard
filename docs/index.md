@@ -18,6 +18,7 @@ Task guides for people who already have the app built and running.
   see which list wins.
 - [Filter texts by kind and act on many at once](how-to/filter-and-act-on-texts.md): sort the Inbox and Spam tabs by kind, and act on many conversations.
 - [Cut a release](how-to/cut-a-release.md): tag a version and get a signed APK from CI.
+- [Audit the defenses](auditing-callguard-defensive.md): check which protections hold at one commit.
 
 ## Look something up
 
