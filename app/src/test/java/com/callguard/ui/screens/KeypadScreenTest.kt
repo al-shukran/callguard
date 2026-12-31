@@ -2,9 +2,12 @@ package com.callguard.ui.screens
 
 import android.Manifest
 import android.app.Application
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -15,6 +18,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
 import com.callguard.ui.AppNav
@@ -186,6 +190,27 @@ class KeypadScreenTest {
         // The answer is on the screen at once, not above it.
         val name = compose.onNodeWithText("Unknown", useUnmergedTree = true).fetchSemanticsNode()
         assertEquals("the name is off the screen", name.size.height.toFloat(), name.boundsInRoot.height, 1f)
+    }
+
+    /** A part of 495 dp is what a 360 x 640 dp phone has between its system bars and the tab bar. */
+    @Test
+    fun whereOnlyTheLastKeysDoNotFitTheKeysStayInPlaceAndCanBeReached() {
+        compose.setContent {
+            CallGuardTheme {
+                KeypadScreen(modifier = Modifier.height(495.dp))
+            }
+        }
+
+        // The keys start under the space, the number, its buttons and the space, as on a taller screen with no list.
+        assertEquals(
+            102f,
+            compose
+                .onNode(dialKey("1"))
+                .getUnclippedBoundsInRoot()
+                .top.value,
+            1f,
+        )
+        compose.assertReachable(hasContentDescription("Call"))
     }
 
     /** The tab as the app shows it: the tab bar takes part of a short screen. */
