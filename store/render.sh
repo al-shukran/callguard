@@ -16,9 +16,23 @@ if [ ! -x "$CHROME" ]; then
   exit 1
 fi
 
+# The phone frame and status bar of the slides are a shared locked design component, kept outside this
+# repository. FRAME_DIR is the folder that holds frame.css; the slides import it through the link src/frame.
+case "$ONLY" in
+  all|slide-*)
+    FRAME_DIR="${FRAME_DIR:-$(ls -d "$HERE"/../../../*/design/_shared/LOCKED-device-frame-* 2>/dev/null | head -n 1)}"
+    if [ ! -f "$FRAME_DIR/frame.css" ]; then
+      echo "Device frame not found: set FRAME_DIR to the folder that holds frame.css" >&2
+      exit 1
+    fi
+    ln -sfn "$(cd "$FRAME_DIR" && pwd)" "$SRC/frame"
+    trap 'rm -f "$SRC/frame"' EXIT
+    ;;
+esac
+
 # Every screenshot slide needs its raw capture; fail early with the list of gaps.
 missing=""
-for f in a-incoming-call b-spam-call c-guard-home d-keypad-who e-contacts f-messages g-settings h-active-call; do
+for f in a-incoming-call b-spam-call c-guard-home d-keypad-who e-contacts f-messages g-settings h-active-call caller-card; do
   [ -f "$RAW/$f.png" ] || missing="$missing $f.png"
 done
 if [ -n "$missing" ]; then
@@ -39,18 +53,16 @@ want() { [ "$ONLY" = "all" ] || [ "$ONLY" = "$1" ]; }
 
 if want icon-512; then
   shot "$SRC/icon-512.html" "$HERE/icon-512.png" 512 512
+  # The store asks for a 32-bit icon; Chrome writes an opaque picture as 24-bit.
+  python3 -I "$SRC/rgba.py" "$HERE/icon-512.png"
 fi
 if want feature-graphic; then
   shot "$SRC/feature.html" "$HERE/feature-graphic.png" 1024 500
 fi
-# Repository graphics live outside store/ because the README links to them.
-if want banner; then
-  mkdir -p "$HERE/../assets"
-  shot "$SRC/banner.html" "$HERE/../assets/banner.png" 1600 400
-fi
+# The social preview is the approved README banner (assets/banner.png), unchanged. It is not rendered here.
 if want social; then
-  mkdir -p "$HERE/../assets"
-  shot "$SRC/social.html" "$HERE/../assets/social-preview.png" 1280 640
+  cp "$HERE/../assets/banner.png" "$HERE/../assets/social-preview.png"
+  echo "  social-preview.png  copy of banner.png"
 fi
 for n in 1 2 3 4 5 6; do
   if want "slide-0$n"; then

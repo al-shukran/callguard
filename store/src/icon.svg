@@ -1,81 +1,13 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="22 22 64 64" width="64" height="64">
-  <title>CallGuard shield</title>
-  <g fill="#FFFFFF">
-    <circle cx="34.00" cy="32.00" r="1.75"/>
-    <circle cx="39.00" cy="32.00" r="1.75"/>
-    <circle cx="44.00" cy="32.00" r="1.75"/>
-    <circle cx="49.00" cy="32.00" r="1.75"/>
-    <circle cx="54.00" cy="32.00" r="1.75"/>
-    <circle cx="59.00" cy="32.00" r="1.75"/>
-    <circle cx="64.00" cy="32.00" r="1.75"/>
-    <circle cx="69.00" cy="32.00" r="1.75"/>
-    <circle cx="74.00" cy="32.00" r="1.75"/>
-    <circle cx="34.00" cy="37.00" r="1.75"/>
-    <circle cx="39.00" cy="37.00" r="1.75"/>
-    <circle cx="44.00" cy="37.00" r="1.75"/>
-    <circle cx="49.00" cy="37.00" r="1.75"/>
-    <circle cx="54.00" cy="37.00" r="1.75"/>
-    <circle cx="59.00" cy="37.00" r="1.75"/>
-    <circle cx="64.00" cy="37.00" r="1.75"/>
-    <circle cx="69.00" cy="37.00" r="1.75"/>
-    <circle cx="74.00" cy="37.00" r="1.75"/>
-    <circle cx="34.00" cy="42.00" r="1.75"/>
-    <circle cx="39.00" cy="42.00" r="1.75"/>
-    <circle cx="44.00" cy="42.00" r="1.75"/>
-    <circle cx="49.00" cy="42.00" r="1.75"/>
-    <circle cx="54.00" cy="42.00" r="1.75"/>
-    <circle cx="59.00" cy="42.00" r="1.75"/>
-    <circle cx="64.00" cy="42.00" r="1.75"/>
-    <circle cx="69.00" cy="42.00" r="1.75"/>
-    <circle cx="74.00" cy="42.00" r="1.75"/>
-    <circle cx="34.00" cy="47.00" r="1.75"/>
-    <circle cx="39.00" cy="47.00" r="1.75"/>
-    <circle cx="44.00" cy="47.00" r="1.75"/>
-    <circle cx="49.00" cy="47.00" r="1.75"/>
-    <circle cx="54.00" cy="47.00" r="1.75"/>
-    <circle cx="59.00" cy="47.00" r="1.75"/>
-    <circle cx="64.00" cy="47.00" r="1.75"/>
-    <circle cx="69.00" cy="47.00" r="1.75"/>
-    <circle cx="74.00" cy="47.00" r="1.75"/>
-    <circle cx="34.00" cy="52.00" r="1.75"/>
-    <circle cx="39.00" cy="52.00" r="1.75"/>
-    <circle cx="44.00" cy="52.00" r="1.75"/>
-    <circle cx="49.00" cy="52.00" r="1.75"/>
-    <circle cx="59.00" cy="52.00" r="1.75"/>
-    <circle cx="64.00" cy="52.00" r="1.75"/>
-    <circle cx="69.00" cy="52.00" r="1.75"/>
-    <circle cx="74.00" cy="52.00" r="1.75"/>
-    <circle cx="34.00" cy="57.00" r="1.75"/>
-    <circle cx="39.00" cy="57.00" r="1.75"/>
-    <circle cx="44.00" cy="57.00" r="1.75"/>
-    <circle cx="49.00" cy="57.00" r="1.75"/>
-    <circle cx="54.00" cy="57.00" r="1.75"/>
-    <circle cx="59.00" cy="57.00" r="1.75"/>
-    <circle cx="64.00" cy="57.00" r="1.75"/>
-    <circle cx="69.00" cy="57.00" r="1.75"/>
-    <circle cx="74.00" cy="57.00" r="1.75"/>
-    <circle cx="39.00" cy="62.00" r="1.75"/>
-    <circle cx="44.00" cy="62.00" r="1.75"/>
-    <circle cx="49.00" cy="62.00" r="1.75"/>
-    <circle cx="54.00" cy="62.00" r="1.75"/>
-    <circle cx="59.00" cy="62.00" r="1.75"/>
-    <circle cx="64.00" cy="62.00" r="1.75"/>
-    <circle cx="69.00" cy="62.00" r="1.75"/>
-    <circle cx="44.00" cy="67.00" r="1.75"/>
-    <circle cx="49.00" cy="67.00" r="1.75"/>
-    <circle cx="54.00" cy="67.00" r="1.75"/>
-    <circle cx="59.00" cy="67.00" r="1.75"/>
-    <circle cx="64.00" cy="67.00" r="1.75"/>
-    <circle cx="44.00" cy="72.00" r="1.75"/>
-    <circle cx="49.00" cy="72.00" r="1.75"/>
-    <circle cx="54.00" cy="72.00" r="1.75"/>
-    <circle cx="59.00" cy="72.00" r="1.75"/>
-    <circle cx="64.00" cy="72.00" r="1.75"/>
-    <circle cx="49.00" cy="77.00" r="1.75"/>
-    <circle cx="54.00" cy="77.00" r="1.75"/>
-    <circle cx="59.00" cy="77.00" r="1.75"/>
-  </g>
-  <g fill="#D71921">
-    <circle cx="54.00" cy="52.00" r="3.20"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="18 18 72 72">
+  <!-- The launcher cube of app/src/main/res/drawable/ic_launcher_foreground.xml on its paper background,
+       cropped to the 72 dp that a launcher shows. Full square: the store adds the corners and the shadow. -->
+  <rect x="18" y="18" width="72" height="72" fill="#FBF6EC"/>
+  <g transform="translate(20.4 17.32) scale(0.7)">
+    <path d="M48 16.8L82.64 36.8L48 56.8L13.36 36.8Z" fill="#FFA9C3"/>
+    <path d="M13.36 36.8L48 56.8L48 88L13.36 68Z" fill="#E8577E"/>
+    <path d="M82.64 36.8L48 56.8L48 88L82.64 68Z" fill="#B03058"/>
+    <path d="M48 23.2L71.56 36.8L48 50.4L24.44 36.8Z" fill="none" stroke="#B03058" stroke-width="2.6" stroke-linejoin="round"/>
+    <path d="M48 30L59.78 36.8L48 43.6L36.22 36.8Z" fill="none" stroke="#B03058" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M48 32.8L50.56 36.8L48 40.8L45.44 36.8Z" fill="#FBF6EC"/>
   </g>
 </svg>
