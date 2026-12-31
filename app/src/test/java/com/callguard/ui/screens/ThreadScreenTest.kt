@@ -72,7 +72,9 @@ class ThreadScreenTest {
         listOf("Done", "Copy", "Delete").forEach { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
         compose.onNodeWithContentDescription("Resend").assertDoesNotExist()
         // A menu item is a text; the bar has icons only.
-        listOf("Copy", "Resend", "Delete").forEach { compose.onNodeWithText(it, ignoreCase = true).assertDoesNotExist() }
+        listOf("Copy", "Resend", "Delete").forEach {
+            compose.onNodeWithText(it, ignoreCase = true).assertDoesNotExist()
+        }
     }
 
     @Test

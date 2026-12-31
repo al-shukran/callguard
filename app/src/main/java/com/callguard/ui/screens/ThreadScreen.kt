@@ -130,7 +130,10 @@ private const val PENDING_ALPHA = 0.72f
 private const val SENT_ADDRESS_ALPHA = 0.75f
 
 /** The body style with its full line height, so a one line bubble is 42 dp high. */
-private val BubbleText = CgTheme.type.body.copy(lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None))
+private val BubbleText =
+    CgTheme.type.body.copy(
+        lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+    )
 
 /**
  * One conversation with [number]: its texts from the SMS provider, oldest first, with a day heading before each day
@@ -276,7 +279,9 @@ fun ThreadScreen(
                 onClose = { selectedId = null },
                 onCopy = {
                     selectedId = null
-                    context.copy(selected.body)
+                    context
+                        .getSystemService(ClipboardManager::class.java)
+                        .setPrimaryClip(ClipData.newPlainText("text message", selected.body))
                 },
                 onResend = {
                     selectedId = null
@@ -305,7 +310,10 @@ fun ThreadScreen(
                 ) { row ->
                     when (row) {
                         is ThreadRow.Day -> {
-                            DayHeading(row.millis)
+                            CgLabel(
+                                text = dayLabel(row.millis),
+                                modifier = Modifier.fillMaxWidth().wrapContentWidth().padding(vertical = 6.dp),
+                            )
                         }
 
                         is ThreadRow.Text -> {
@@ -415,14 +423,6 @@ private fun SelectionBar(
 }
 
 @Composable
-private fun DayHeading(millis: Long) {
-    CgLabel(
-        text = dayLabel(millis),
-        modifier = Modifier.fillMaxWidth().wrapContentWidth().padding(vertical = 6.dp),
-    )
-}
-
-@Composable
 private fun Bubble(
     message: ThreadMessage,
     isSelected: Boolean,
@@ -432,6 +432,21 @@ private fun Bubble(
     val fromMe = state != DeliveryState.RECEIVED
     val look = bubbleLook(state)
     val shape = bubbleShape(fromMe)
+    val spark = CgTheme.colors.spark
+    val danger = CgTheme.colors.danger
+    val failedBorder = if (state == DeliveryState.FAILED) Modifier.border(1.dp, danger, shape) else Modifier
+    // A line around the selected bubble, drawn outside it so that nothing moves.
+    val selection =
+        if (isSelected) {
+            Modifier.semantics { selected = true }.drawBehind {
+                val out = SelectionOutset.toPx()
+                val grown = Size(size.width + 2 * out, size.height + 2 * out)
+                val outline = bubbleShape(fromMe, SelectionOutset).createOutline(grown, layoutDirection, this)
+                translate(-out, -out) { drawOutline(outline, spark, style = Stroke(2.dp.toPx())) }
+            }
+        } else {
+            Modifier
+        }
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
         horizontalAlignment = if (fromMe) Alignment.End else Alignment.Start,
@@ -439,10 +454,10 @@ private fun Bubble(
         Box(
             Modifier
                 .widthIn(max = BubbleMaxWidth)
-                .then(if (isSelected) Modifier.selectionLine(fromMe, CgTheme.colors.spark) else Modifier)
+                .then(selection)
                 .clip(shape)
                 .background(look.fill)
-                .then(if (state == DeliveryState.FAILED) Modifier.border(1.dp, CgTheme.colors.danger, shape) else Modifier)
+                .then(failedBorder)
                 .pointerInput(message.id) { detectTapGestures(onLongPress = { onLongPress() }) }
                 .padding(horizontal = 14.dp, vertical = 10.dp),
         ) {
@@ -472,18 +487,6 @@ private fun bubbleShape(
         bottomStart = (if (fromMe) BubbleCorner else BubbleTail) + grow,
     )
 
-/** A line around the selected bubble, drawn outside it so that nothing moves. */
-private fun Modifier.selectionLine(
-    fromMe: Boolean,
-    color: Color,
-): Modifier =
-    semantics { selected = true }.drawBehind {
-        val out = SelectionOutset.toPx()
-        val grown = Size(size.width + 2 * out, size.height + 2 * out)
-        val outline = bubbleShape(fromMe, SelectionOutset).createOutline(grown, layoutDirection, this)
-        translate(-out, -out) { drawOutline(outline, color, style = Stroke(2.dp.toPx())) }
-    }
-
 private class BubbleLook(
     val fill: Color,
     val text: Color,
@@ -496,9 +499,10 @@ private class BubbleLook(
 private fun bubbleLook(state: DeliveryState): BubbleLook {
     val colors = CgTheme.colors
     val onPrimary = colors.onPrimary
+    val sentAddress = onPrimary.copy(alpha = SENT_ADDRESS_ALPHA)
     return when (state) {
         DeliveryState.RECEIVED -> BubbleLook(colors.raised, colors.ink, colors.safe, colors.ink2)
-        DeliveryState.SENT -> BubbleLook(colors.primary, onPrimary, onPrimary, onPrimary.copy(alpha = SENT_ADDRESS_ALPHA))
+        DeliveryState.SENT -> BubbleLook(colors.primary, onPrimary, onPrimary, sentAddress)
         DeliveryState.PENDING -> BubbleLook(colors.primary.copy(alpha = PENDING_ALPHA), onPrimary, onPrimary, onPrimary)
         DeliveryState.FAILED -> BubbleLook(colors.dangerWash, colors.danger, colors.danger, colors.danger)
     }
@@ -608,10 +612,6 @@ private fun hasSmsPermission(
     context: Context,
     permission: String,
 ): Boolean = context.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
-
-private fun Context.copy(text: String) {
-    getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("text message", text))
-}
 
 private fun Context.toast(text: String) {
     Toast.makeText(this, text, Toast.LENGTH_SHORT).show()
