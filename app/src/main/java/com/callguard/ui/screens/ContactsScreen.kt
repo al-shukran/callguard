@@ -172,7 +172,6 @@ fun ContactsScreen(
     }
 
     val placeCall = rememberPlaceCall()
-    val selectedPhoto = rememberContactPhoto(selected?.photoUri)
 
     Box(modifier = modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize()) {
@@ -283,8 +282,6 @@ fun ContactsScreen(
                 ActionSheet(
                     name = c.name,
                     number = displayNumber(c.number),
-                    initials = initialsOf(c.name),
-                    photo = selectedPhoto,
                     actions =
                         listOf(
                             SheetAction("Call", Icons.Filled.Call) {

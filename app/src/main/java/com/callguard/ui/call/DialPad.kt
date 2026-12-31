@@ -1,7 +1,11 @@
 package com.callguard.ui.call
 
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,15 +14,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.CgType
+import com.callguard.ui.components.FontScaleCap
+import com.callguard.ui.components.SMALL_FONT_CAP
+import com.callguard.ui.components.pressScale
+import com.callguard.ui.theme.CgTheme
 
 private val KEY_ROWS = listOf("123", "456", "789", "*0#")
 
@@ -53,27 +59,32 @@ private fun DialKey(
     onPress: (Char) -> Unit,
     onRelease: () -> Unit,
 ) {
+    val source = remember { MutableInteractionSource() }
     Box(
         modifier =
             Modifier
                 .size(diameter)
+                .pressScale(source)
                 .clip(CircleShape)
-                .background(CgColors.Surface)
+                .background(CgTheme.colors.raised)
+                .indication(source, LocalIndication.current)
                 .pointerInput(digit) {
                     detectTapGestures(
-                        onPress = {
+                        onPress = { at ->
+                            val press = PressInteraction.Press(at)
+                            source.tryEmit(press)
                             onPress(digit)
-                            tryAwaitRelease()
+                            val released = tryAwaitRelease()
+                            val end = if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press)
+                            source.tryEmit(end)
                             onRelease()
                         },
                     )
                 },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = digit.toString(),
-            style = CgType.Title.copy(fontSize = 26.sp, lineHeight = 28.sp),
-            color = CgColors.White,
-        )
+        FontScaleCap(SMALL_FONT_CAP) {
+            Text(text = digit.toString(), style = CgTheme.type.dtmfDigit, color = CgTheme.colors.ink)
+        }
     }
 }

@@ -1,6 +1,14 @@
 package com.callguard.ui
 
 import android.net.Uri
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -9,23 +17,13 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.Dialpad
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -33,6 +31,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.callguard.call.Dialer
+import com.callguard.ui.components.CgTab
+import com.callguard.ui.components.CgTabBar
+import com.callguard.ui.components.MOTION_OFF_FADE_MS
+import com.callguard.ui.components.motionOff
 import com.callguard.ui.screens.ComposeScreen
 import com.callguard.ui.screens.ContactsScreen
 import com.callguard.ui.screens.HomeScreen
@@ -42,8 +44,7 @@ import com.callguard.ui.screens.ListsScreen
 import com.callguard.ui.screens.MessagesScreen
 import com.callguard.ui.screens.RecentsScreen
 import com.callguard.ui.screens.ThreadScreen
-import com.callguard.ui.theme.CgColors
-import com.callguard.ui.theme.MonoFont
+import com.callguard.ui.theme.CgTheme
 
 object Routes {
     const val KEYPAD = "keypad"
@@ -97,17 +98,46 @@ private val tabs =
         Tab(Routes.HOME, "Guard", Icons.Filled.Shield) { it == Routes.HOME || it == Routes.LISTS },
     )
 
-private val NavLabel =
-    TextStyle(
-        fontFamily = MonoFont,
-        fontWeight = FontWeight.Bold,
-        fontSize = 8.sp,
-        letterSpacing = 0.6.sp,
-    )
+/** The destinations of the tabs. A change to one of them is a tab change and does not slide. */
+private val TAB_ROUTES = setOf(Routes.KEYPAD_ROUTE, Routes.RECENTS, Routes.MESSAGES, Routes.CONTACTS, Routes.HOME)
+
+// spec.md, "Motion".
+private const val FORWARD_MS = 240
+private const val BACK_MS = 200
+private const val TAB_FADE_MS = 150
+private const val SLIDE_PERCENT = 8
+private const val PERCENT = 100
+private val ScreenEasing = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
+
+/** True when [moving], the screen that opens or that Back closes, slides. With animations off nothing slides. */
+private fun slides(moving: String?): Boolean = !motionOff() && moving !in TAB_ROUTES
+
+/** How long the fades take while [moving] opens or closes in [millis]. */
+private fun fadeMillis(
+    moving: String?,
+    millis: Int,
+): Int =
+    when {
+        motionOff() -> MOTION_OFF_FADE_MS
+        moving in TAB_ROUTES -> TAB_FADE_MS
+        else -> millis
+    }
+
+private fun screenEnter(route: String?): EnterTransition {
+    val fade = fadeIn(tween(fadeMillis(route, FORWARD_MS)))
+    if (!slides(route)) return fade
+    return fade + slideInHorizontally(tween(FORWARD_MS, easing = ScreenEasing)) { it * SLIDE_PERCENT / PERCENT }
+}
+
+private fun screenExit(route: String?): ExitTransition {
+    val fade = fadeOut(tween(fadeMillis(route, BACK_MS)))
+    if (!slides(route)) return fade
+    return fade + slideOutHorizontally(tween(BACK_MS, easing = ScreenEasing)) { it * SLIDE_PERCENT / PERCENT }
+}
 
 /**
- * Root navigation: five tabs on a black bottom bar (KEYPAD, RECENTS, MESSAGES, CONTACTS, GUARD). Lists opens
- * from GUARD. The app starts on KEYPAD when it holds the dialer role, otherwise on GUARD.
+ * Root navigation: five tabs on a bottom bar (Keypad, Recents, Messages, Contacts, Guard). Lists opens from Guard.
+ * The app starts on Keypad when it holds the dialer role, otherwise on Guard.
  * The incoming-call, conversation and compose routes are full-bleed and hide the bar.
  * The Scaffold passes top and bottom insets to the tab screens through its padding.
  * [request] is a screen to open now: a conversation, an incoming call or the keypad, from MainActivity.
@@ -149,38 +179,14 @@ fun AppNav(request: OpenRequest? = null) {
     }
 
     Scaffold(
-        containerColor = CgColors.Black,
+        containerColor = CgTheme.colors.paper,
         bottomBar = {
             if (!fullBleed) {
-                NavigationBar(
-                    containerColor = CgColors.Black,
-                    tonalElevation = 0.dp,
-                ) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = tab.owns(route),
-                            onClick = { openTab(tab.route) },
-                            icon = { Icon(tab.icon, contentDescription = tab.label) },
-                            label = {
-                                Text(
-                                    text = tab.label.uppercase(),
-                                    style = NavLabel,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Clip,
-                                )
-                            },
-                            alwaysShowLabel = true,
-                            colors =
-                                NavigationBarItemDefaults.colors(
-                                    selectedIconColor = CgColors.White,
-                                    selectedTextColor = CgColors.White,
-                                    indicatorColor = CgColors.SurfaceHigh,
-                                    unselectedIconColor = CgColors.TextDim,
-                                    unselectedTextColor = CgColors.TextDim,
-                                ),
-                        )
-                    }
-                }
+                CgTabBar(
+                    tabs = tabs.map { CgTab(it.label, it.icon) },
+                    selected = tabs.indexOfFirst { it.owns(route) },
+                    onSelect = { openTab(tabs[it].route) },
+                )
             }
         },
     ) { innerPadding ->
@@ -188,6 +194,10 @@ fun AppNav(request: OpenRequest? = null) {
             navController = nav,
             startDestination = start,
             modifier = if (fullBleed) Modifier.fillMaxSize() else Modifier.padding(innerPadding),
+            enterTransition = { screenEnter(targetState.destination.route) },
+            exitTransition = { fadeOut(tween(fadeMillis(targetState.destination.route, FORWARD_MS))) },
+            popEnterTransition = { fadeIn(tween(fadeMillis(initialState.destination.route, BACK_MS))) },
+            popExitTransition = { screenExit(initialState.destination.route) },
         ) {
             composable(
                 route = Routes.KEYPAD_ROUTE,
