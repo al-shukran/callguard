@@ -107,7 +107,7 @@ fun IncomingCallScreen(
         }
     val numberText =
         if (number == null) {
-            if (sampleSpam) "+91 70123 55120" else "+91 98100 44217"
+            if (sampleSpam) "+91 98765 01009" else "+91 98765 01010"
         } else {
             target?.let { PhoneNumbers.format(it) } ?: number
         }
