@@ -65,6 +65,7 @@ import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgLabel
 import com.callguard.ui.components.CgTag
 import com.callguard.ui.components.FontScaleCap
+import com.callguard.ui.components.PillAvatar
 import com.callguard.ui.components.RoundAction
 import com.callguard.ui.components.SheetAction
 import com.callguard.ui.components.TITLE_FONT_CAP
@@ -72,9 +73,7 @@ import com.callguard.ui.components.TagKind
 import com.callguard.ui.components.isLargeFont
 import com.callguard.ui.components.pressScale
 import com.callguard.ui.screenLabel
-import com.callguard.ui.theme.CgColors
 import com.callguard.ui.theme.CgTheme
-import com.callguard.ui.theme.CgType
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -307,61 +306,39 @@ private fun CallAnswerRings(onAnswer: () -> Unit) {
     }
 }
 
-/** Bridge card shown over WhatsApp calls: pill avatar, dot-matrix name, source chip. */
+/** The Compose copy of the caller card of bridge/OverlayCard.kt, with a sample WhatsApp caller. */
 @Preview(showBackground = true, backgroundColor = 0xFF000000)
 @Composable
 fun OverlayCardPreview() {
+    val colors = CgTheme.colors
+    val large = isLargeFont()
+    val shape = RoundedCornerShape(24.dp)
     Row(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
-            .background(CgColors.Surface)
-            .border(1.dp, CgColors.Divider, RoundedCornerShape(24.dp))
-            .padding(14.dp),
-        verticalAlignment = Alignment.CenterVertically,
+            .clip(shape)
+            .background(colors.island)
+            .border(1.dp, colors.edge, shape)
+            .padding(16.dp),
     ) {
-        Box(
-            Modifier
-                .size(width = 52.dp, height = 34.dp)
-                .clip(RoundedCornerShape(50))
-                .background(CgColors.SurfaceHigh)
-                .border(1.5.dp, CgColors.White, RoundedCornerShape(50)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                text = "PS",
-                style = CgType.Title.copy(fontSize = 13.sp, lineHeight = 14.sp),
-                color = CgColors.White,
-            )
+        if (!large) {
+            PillAvatar(initials = "PS")
+            Spacer(Modifier.width(12.dp))
         }
-        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(
-                text = "PRIYA SHARMA",
-                style = CgType.Title.copy(fontSize = 18.sp, lineHeight = 22.sp),
-                color = CgColors.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Text(text = "WhatsApp call", style = CgTheme.type.label, color = colors.ink2)
+            Spacer(Modifier.height(2.dp))
+            FontScaleCap(TITLE_FONT_CAP) {
+                Text(
+                    text = "Priya Sharma",
+                    style = CgTheme.type.titleL,
+                    color = colors.ink,
+                    maxLines = if (large) 3 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Spacer(Modifier.height(4.dp))
-            Text(
-                text = "WHATSAPP CALL",
-                style = CgType.RowSub.copy(fontSize = 11.sp, letterSpacing = 1.5.sp),
-                color = CgColors.TextDim,
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(50))
-                .background(CgColors.SurfaceHigh)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        ) {
-            Text(
-                text = "CNAP",
-                style = CgType.Label.copy(fontSize = 9.sp, letterSpacing = 1.2.sp),
-                color = CgColors.White,
-            )
+            Text(text = "+91 98765 01010", style = CgTheme.type.number, color = colors.ink2)
         }
     }
 }
