@@ -467,7 +467,8 @@ fun CgCard(
 /**
  * List row: an optional [leading] slot (avatar), title, subtitle and [trailing] (time, tags), right-aligned. At a
  * large font [trailing] moves under the text, and [end] (a switch or an X button) stays. [below] is a second line at
- * the end side. [inCard] takes the card padding. [titleColor] lets a row flag itself, such as a missed call.
+ * the end side. [inCard] takes the card padding. [titleColor] lets a row flag itself, such as a missed call. The
+ * subtitle is one line, and wraps at a large font unless [subtitleMaxLines] limits it.
  */
 @Composable
 fun MonoRow(
@@ -485,6 +486,7 @@ fun MonoRow(
     subtitleStyle: TextStyle = CgTheme.type.small,
     below: (@Composable RowScope.() -> Unit)? = null,
     end: (@Composable () -> Unit)? = null,
+    subtitleMaxLines: Int? = null,
 ) {
     val large = isLargeFont()
     val side = if (inCard) 16.dp else CgGutter
@@ -497,7 +499,7 @@ fun MonoRow(
             ) {
                 leading?.invoke()
                 Column(modifier = Modifier.weight(1f)) {
-                    RowText(title, titleStyle.copy(color = titleColor), subtitle, subtitleStyle)
+                    RowText(title, titleStyle.copy(color = titleColor), subtitle, subtitleStyle, subtitleMaxLines)
                     if (large && trailing != null) EndColumn(Alignment.Start, trailing)
                 }
                 if (!large && trailing != null) EndColumn(Alignment.End, trailing)
@@ -522,6 +524,7 @@ private fun RowText(
     titleStyle: TextStyle,
     subtitle: String?,
     subtitleStyle: TextStyle,
+    subtitleMaxLines: Int?,
 ) {
     val large = isLargeFont()
     Text(text = title, style = titleStyle, maxLines = if (large) 2 else 1, overflow = TextOverflow.Ellipsis)
@@ -530,7 +533,7 @@ private fun RowText(
             text = subtitle,
             style = subtitleStyle,
             color = CgTheme.colors.ink2,
-            maxLines = if (large) Int.MAX_VALUE else 1,
+            maxLines = subtitleMaxLines ?: if (large) Int.MAX_VALUE else 1,
             overflow = TextOverflow.Ellipsis,
         )
     }
@@ -762,13 +765,14 @@ fun SourceChip(
     CgTag("$source · $confidence", modifier, TagKind.SOURCE)
 }
 
-/** A filter chip. */
+/** A filter chip. A chip of a set where more than one can be on takes [Role.Checkbox] as its [role]. */
 @Composable
 fun CgChip(
     text: String,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    role: Role = Role.RadioButton,
 ) {
     val colors = CgTheme.colors
     val source = remember { MutableInteractionSource() }
@@ -783,7 +787,7 @@ fun CgChip(
                     selected = selected,
                     interactionSource = source,
                     indication = LocalIndication.current,
-                    role = Role.RadioButton,
+                    role = role,
                     onClick = onClick,
                 ).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
