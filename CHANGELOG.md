@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The Guard footer shows the app version. It showed a fixed CALLGUARD 0.1.0 before (#96).
 - The export button reads EXPORT ALL DATA, INCLUDING TEXTS, since the file holds message bodies. It read EXPORT LISTS & SETTINGS before.
 - The CACHE row reads STORED ON THIS PHONE. It no longer says names are learned from calls and texts.
+- The caller card is no longer covered by CallGuard's own caller ID pop-up (#125).
+- A tel: link that holds * or # keeps those characters in the Keypad (#127).
 
 ### Security
 
