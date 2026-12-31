@@ -26,20 +26,17 @@ import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.ParagraphStyle
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLinkStyles
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.callguard.ui.theme.MonoFont
+import com.callguard.ui.theme.CgTheme
 
 private const val LEFT_TO_RIGHT_ISOLATE = '\u2066'
 private const val POP_DIRECTIONAL_ISOLATE = '\u2069'
-private val ROW_TEXT =
-    TextStyle(fontFamily = MonoFont, fontSize = 12.sp, lineHeight = 16.sp, textDirection = TextDirection.Ltr)
+private val ROW_TEXT = CgTheme.type.time.copy(textDirection = TextDirection.Ltr)
 
 /**
  * The text with every link from [findLinks] clickable, underlined and drawn in [linkColor]. A long link shows

@@ -14,8 +14,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -46,7 +46,12 @@ import com.callguard.messaging.SmsProvider
 import com.callguard.messaging.isDefaultSmsApp
 import com.callguard.messaging.kindLabel
 import com.callguard.spam.classify.SmsKind
+import com.callguard.ui.components.ButtonKind
+import com.callguard.ui.components.CgButton
+import com.callguard.ui.components.CgChip
+import com.callguard.ui.components.CgGutter
 import com.callguard.ui.theme.CgColors
+import com.callguard.ui.theme.CgTheme
 import com.callguard.ui.theme.CgType
 import com.callguard.ui.theme.MonoFont
 
@@ -54,6 +59,9 @@ import com.callguard.ui.theme.MonoFont
 internal val selectionBarClearance: Dp = 220.dp
 
 private const val DISABLED_ALPHA = 0.4f
+
+/** The side padding of a link button. */
+private val LINK_SIDE = 4.dp
 
 /**
  * Selection mode of the Messages list. While it is on, the picked rows take one bulk action. A row is picked by its
@@ -116,8 +124,8 @@ internal val listFilterSaver: Saver<ListFilter, Any> =
     )
 
 /**
- * The kind chips under the tabs: one chip per kind in [kinds], which are the kinds the open tab holds. Any number of
- * kinds may be picked, and none means every kind.
+ * The kind chips under the caption: one chip per kind in [kinds], which are the kinds the open tab holds. Any number
+ * of kinds may be picked, and none means every kind.
  */
 @Composable
 internal fun FilterBar(
@@ -129,44 +137,22 @@ internal fun FilterBar(
         Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+            .padding(start = CgGutter, end = CgGutter, bottom = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         kinds.forEach { kind ->
-            FilterChip(kindLabel(kind), selected = kind in filter.kinds, role = Role.Checkbox) {
-                onChange(filter.toggleKind(kind))
-            }
+            CgChip(
+                text = kindLabel(kind),
+                selected = kind in filter.kinds,
+                onClick = { onChange(filter.toggleKind(kind)) },
+                role = Role.Checkbox,
+            )
         }
     }
 }
 
-@Composable
-private fun FilterChip(
-    label: String,
-    selected: Boolean,
-    role: Role,
-    onClick: () -> Unit,
-) {
-    Box(
-        Modifier
-            .height(32.dp)
-            .clip(RoundedCornerShape(percent = 50))
-            .background(if (selected) CgColors.White else CgColors.Surface)
-            .selectable(selected = selected, role = role, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = label,
-            style = CgType.Label.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-            color = if (selected) CgColors.Black else CgColors.TextDim,
-            maxLines = 1,
-        )
-    }
-}
-
 /**
- * The caption line under the tabs. It says what the tab holds, and SELECT sits at its right end. While selecting, it
+ * The caption line under the tabs. It says what the tab holds, and Select sits at its right end. While selecting, it
  * shows the chosen count, with ALL (choose every visible row, or clear them when all are chosen) and DONE.
  */
 @Composable
@@ -178,18 +164,19 @@ internal fun TabCaption(
     onSelectAll: () -> Unit,
     onDoneSelect: () -> Unit,
 ) {
-    val style = CgType.Label.copy(fontSize = 9.sp, letterSpacing = 1.2.sp)
+    val style = CgTheme.type.small
     Row(
-        Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 4.dp),
+        // The link button pads its words, so the end gutter is that much smaller.
+        Modifier.fillMaxWidth().padding(start = CgGutter, end = CgGutter - LINK_SIDE),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (selecting) {
-            Text(text = "$chosenCount SELECTED", style = style, color = CgColors.White, modifier = Modifier.weight(1f))
+            Text("$chosenCount SELECTED", Modifier.weight(1f), color = CgTheme.colors.ink, style = style)
             CaptionAction("ALL", onSelectAll)
             CaptionAction("DONE", onDoneSelect)
         } else {
-            Text(text = caption, style = style, color = CgColors.TextFaint, modifier = Modifier.weight(1f))
-            CaptionAction("SELECT", onStartSelect)
+            Text(caption, Modifier.weight(1f).padding(vertical = 8.dp), color = CgTheme.colors.ink2, style = style)
+            CaptionAction("Select", onStartSelect)
         }
     }
 }
@@ -199,15 +186,7 @@ private fun CaptionAction(
     label: String,
     onClick: () -> Unit,
 ) {
-    Text(
-        text = label,
-        style = CgType.Label.copy(fontSize = 10.sp, letterSpacing = 1.sp),
-        color = CgColors.White,
-        modifier =
-            Modifier
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-    )
+    CgButton(label, onClick, Modifier.sizeIn(minWidth = 48.dp, minHeight = 48.dp), kind = ButtonKind.LINK)
 }
 
 /** The round mark that replaces a row's avatar in selection mode: a white check when picked, a faint ring when not. */
