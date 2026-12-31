@@ -14,6 +14,8 @@ import android.os.Looper
 import android.os.Process
 import android.provider.ContactsContract
 import android.service.notification.StatusBarNotification
+import android.view.inspector.WindowInspector
+import android.widget.TextView
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
 import com.callguard.core.PhoneNumber
@@ -21,6 +23,7 @@ import com.callguard.data.CallLogEntry
 import com.callguard.data.Direction
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +31,7 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
 
 /** Which WhatsApp notifications the listener logs as an app call and shows on the caller card. */
 @RunWith(RobolectricTestRunner::class)
@@ -125,6 +129,34 @@ class AppBridgeCallTest {
         assertEquals(Direction.APP, awaitCall(SAVED).direction)
         assertEquals("Ada", cardTitle())
     }
+
+    @Test
+    fun theCardNamesAVideoCallInSentenceCase() {
+        ShadowSettings.setCanDrawOverlays(true)
+
+        post(SAVED_TITLE, text = "Incoming video call", category = Notification.CATEGORY_CALL)
+
+        awaitCall(SAVED)
+        assertTrue("WhatsApp video call" in overlayLines())
+    }
+
+    @Test
+    fun theCardNamesAVoiceCallInSentenceCase() {
+        ShadowSettings.setCanDrawOverlays(true)
+
+        post(SAVED_TITLE, text = "Incoming voice call", category = Notification.CATEGORY_CALL)
+
+        awaitCall(SAVED)
+        assertTrue("WhatsApp call" in overlayLines())
+    }
+
+    /** The texts of the card on screen. */
+    private fun overlayLines(): List<String> =
+        WindowInspector
+            .getGlobalWindowViews()
+            .flatMap { it.tree() }
+            .filterIsInstance<TextView>()
+            .map { it.text.toString() }
 
     /** The call row for [e164] once every earlier notification is handled, or null when none was written. */
     private fun callFor(e164: String): CallLogEntry? {

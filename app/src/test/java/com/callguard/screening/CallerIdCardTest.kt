@@ -24,7 +24,7 @@ class CallerIdCardTest {
     fun unknownCallerIsTitledUnknownAndHasNoConfidence() {
         val identity = ResolutionResult(n, null, SourceKind.NONE, Confidence.NONE)
         val card = callerCardText(identity, clean)
-        assertEquals("UNKNOWN", card.title)
+        assertEquals("Unknown Caller", card.title)
         assertEquals("+91 98765 43210 · NO MATCH", card.text)
     }
 
