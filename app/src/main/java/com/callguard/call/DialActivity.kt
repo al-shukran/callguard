@@ -61,6 +61,7 @@ class DialActivity : ComponentActivity() {
                     },
                     onCall = ::requestCall,
                     onSetDefault = ::requestDefault,
+                    onBack = { onBackPressedDispatcher.onBackPressed() },
                 )
             }
         }
