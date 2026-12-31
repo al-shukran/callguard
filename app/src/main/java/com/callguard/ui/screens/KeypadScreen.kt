@@ -64,7 +64,7 @@ import com.callguard.identity.Confidence
 import com.callguard.identity.SourceKind
 import com.callguard.identity.hasReadContacts
 import com.callguard.spam.SpamPolicy
-import com.callguard.ui.call.SHORT_SCREEN_HEIGHT
+import com.callguard.ui.call.SHORT_TAB_HEIGHT
 import com.callguard.ui.call.scrollWhenUnder
 import com.callguard.ui.components.ButtonKind
 import com.callguard.ui.components.ButtonTone
@@ -294,8 +294,6 @@ private const val MAX_DIGITS = 15
 /** The typed number, its two buttons, the keys and the space around them. */
 private val KEYS_HEIGHT = 526.dp
 
-/** On a short screen the part above the tab bar is lower than this. */
-private val SHORT_TAB_HEIGHT = SHORT_SCREEN_HEIGHT - 72.dp
 private val SUGGESTION_ROOM = 72.dp
 private val LOOKUP_ROOM = 216.dp
 

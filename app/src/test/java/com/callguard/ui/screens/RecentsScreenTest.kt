@@ -9,16 +9,23 @@ import android.database.MatrixCursor
 import android.net.Uri
 import android.provider.CallLog
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasScrollToNodeAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.core.app.ApplicationProvider
 import com.callguard.CallGuardApp
 import com.callguard.data.CallLogEntry
 import com.callguard.data.Direction
 import com.callguard.identity.SourceKind
+import com.callguard.ui.AppNav
+import com.callguard.ui.OpenRequest
+import com.callguard.ui.Routes
+import com.callguard.ui.call.assertReachableInList
 import com.callguard.ui.theme.CallGuardTheme
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -27,8 +34,10 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Renders the real Recents tab on the JVM, over CallGuard's own call records and, when a test allows it, a stand-in
@@ -93,6 +102,80 @@ class RecentsScreenTest {
 
         compose.onNodeWithText("No calls yet").assertIsDisplayed()
         compose.onNodeWithText("Allow call log").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenTheHeaderScrollsAndTheFirstAndLastRowShowInFull() = assertShortScreenRows()
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenAtTwiceTheTextSizeTheFirstAndLastRowShowInFull() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertShortScreenRows()
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenTheCallLogButtonOfAnEmptyListCanBeReached() = assertShortScreenEmptyList()
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenAtTwiceTheTextSizeTheCallLogButtonOfAnEmptyListCanBeReached() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertShortScreenEmptyList()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun onATallerScreenTheHeaderStaysWhileTheRowsScroll() {
+        logTwelve()
+        setRecents()
+        waitFor(HEADER)
+        val subtitle = compose.onNodeWithText(HEADER)
+        val top = subtitle.getBoundsInRoot().top
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Caller 12"))
+
+        subtitle.assertIsDisplayed()
+        assertEquals(top, subtitle.getBoundsInRoot().top)
+    }
+
+    /** Twelve calls, "Caller 01" the newest and so the first row. */
+    private fun logTwelve() {
+        (12 downTo 1).forEach {
+            val id = "%02d".format(it)
+            log("Caller $id", "+9198765011$id", "ALLOWED")
+        }
+    }
+
+    private fun showShort() {
+        compose.setContent {
+            CallGuardTheme {
+                AppNav(OpenRequest(Routes.RECENTS))
+            }
+        }
+    }
+
+    private fun assertShortScreenRows() {
+        logTwelve()
+        showShort()
+        waitFor(HEADER)
+
+        compose.assertReachableInList(hasText("Allow call log"))
+        compose.assertReachableInList(hasText("Caller 12"))
+        compose.onNodeWithText(HEADER).assertDoesNotExist()
+        compose.assertReachableInList(hasText("Caller 01"))
+    }
+
+    private fun assertShortScreenEmptyList() {
+        showShort()
+
+        compose.assertReachableInList(hasText("Allow call log"))
     }
 
     private fun log(
@@ -195,6 +278,8 @@ class RecentsScreenTest {
 
     private companion object {
         const val TIMEOUT_MILLIS = 5_000L
+        const val SHORT = "w740dp-h360dp-xhdpi"
+        const val HEADER = "12 calls today · 0 blocked"
         val SHEET_ACTIONS = listOf("Call", "Text", "Mark spam", "Block", "Allow", "Edit", "Share")
     }
 }

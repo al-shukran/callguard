@@ -27,6 +27,7 @@ import com.callguard.CallGuardApp
 import com.callguard.core.PhoneNumber
 import com.callguard.ui.AppNav
 import com.callguard.ui.OpenRequest
+import com.callguard.ui.call.assertReachableInList
 import com.callguard.ui.theme.CallGuardTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -173,5 +174,53 @@ class ListsScreenTest {
         val layouts = mutableListOf<TextLayoutResult>()
         compose.onNode(number).performSemanticsAction(SemanticsActions.GetTextLayoutResult) { it(layouts) }
         assertFalse(layouts.single().hasVisualOverflow)
+    }
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenTheHeaderScrollsAndTheFirstAndLastRowShowInFull() = assertShortScreenRows()
+
+    @Test
+    @Config(qualifiers = SHORT)
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun onAShortScreenAtTwiceTheTextSizeTheFirstAndLastRowShowInFull() {
+        RuntimeEnvironment.setFontScale(2f)
+        assertShortScreenRows()
+    }
+
+    @Test
+    @Config(qualifiers = "w360dp-h740dp")
+    fun onATallerScreenTheHeaderStaysWhileTheRowsScroll() {
+        addTwelve()
+        show()
+        val total = compose.onNodeWithText("Total 12")
+        val top = total.getBoundsInRoot().top
+
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("+91 98765 00112"))
+
+        total.assertIsDisplayed()
+        assertEquals(top, total.getBoundsInRoot().top)
+    }
+
+    private fun addTwelve() {
+        (101..112).forEach { store.allow(PhoneNumber("+919876500$it")) }
+    }
+
+    private fun assertShortScreenRows() {
+        addTwelve()
+        compose.setContent {
+            CallGuardTheme {
+                AppNav(OpenRequest("lists"))
+            }
+        }
+
+        compose.assertReachableInList(hasText("+91 98765 00112"))
+        compose.onNodeWithText("Total 12").assertDoesNotExist()
+        compose.assertReachableInList(hasText("+91 98765 00101"))
+    }
+
+    private companion object {
+        const val SHORT = "w740dp-h360dp-xhdpi"
     }
 }

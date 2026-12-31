@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - On a short screen, such as a phone in landscape, the call screens, the Keypad tab and New Call keep their keys and buttons in reach (#153).
 - On a short screen, such as a phone in landscape, a long-press sheet scrolls, so its last actions, such as Share and Delete, stay in reach (#158).
+- On a short screen, such as a phone in landscape, the headers of Lists, Contacts and Recents scroll with the rows, so every row can be reached (#160).
 
 ## [0.3.1] - 2026-12-31
 

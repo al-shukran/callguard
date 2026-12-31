@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -63,6 +64,7 @@ import com.callguard.contacts.loadPhonebook
 import com.callguard.contacts.sectionOf
 import com.callguard.contacts.setStarred
 import com.callguard.identity.hasReadContacts
+import com.callguard.ui.call.SHORT_TAB_HEIGHT
 import com.callguard.ui.components.ActionSheet
 import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgChip
@@ -90,6 +92,9 @@ import kotlinx.coroutines.withContext
 
 internal const val LETTER_SCROLLER_TAG = "letterScroller"
 
+/** The tag of the scroller's marked dot is this and its letter. */
+internal const val ACTIVE_LETTER_TAG = "activeLetter"
+
 /** A row of the contacts list: a letter header or a contact. */
 private sealed interface ListItem {
     data class Header(
@@ -102,6 +107,8 @@ private sealed interface ListItem {
 }
 
 private val LETTERS: List<Char> = ('A'..'Z').toList()
+
+private val SCROLLER_WIDTH = 28.dp
 
 /**
  * Phone contacts, grouped by letter. A dotted A–Z scroller on the right jumps to a letter (tap or drag), and marks the
@@ -159,52 +166,76 @@ fun ContactsScreen(
             rows.mapIndexedNotNull { index, item -> (item as? ListItem.Header)?.let { it.letter to index } }.toMap()
         }
     val listState = rememberLazyListState()
-    val activeLetter by remember(rows) {
-        derivedStateOf { sectionAt(rows, listState.firstVisibleItemIndex) }
-    }
-
-    fun jumpTo(letter: Char) {
-        val target = jumpTarget(letter, headerIndex) ?: return
-        scope.launch { listState.scrollToItem(target) }
-    }
-
     val placeCall = rememberPlaceCall()
 
-    Box(modifier = modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            ScreenTitle("Contacts", action = { NewContactButton() })
-            Spacer(Modifier.height(4.dp))
-            SearchField(
-                value = query,
-                onValueChange = { query = it },
-                hint = "Search",
-                modifier = Modifier.padding(horizontal = CgGutter),
-            )
-            if (canRead) {
-                Spacer(Modifier.height(8.dp))
-                ContactChips(favouritesOnly = favouritesOnly, onSelect = { favouritesOnly = it })
-            }
+    val header: @Composable () -> Unit = {
+        ScreenTitle("Contacts", action = { NewContactButton() })
+        Spacer(Modifier.height(4.dp))
+        SearchField(
+            value = query,
+            onValueChange = { query = it },
+            hint = "Search",
+            modifier = Modifier.padding(horizontal = CgGutter),
+        )
+        if (canRead) {
             Spacer(Modifier.height(8.dp))
+            ContactChips(favouritesOnly = favouritesOnly, onSelect = { favouritesOnly = it })
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+    // What the screen says in place of the rows, when there are none to show.
+    val blank: (@Composable () -> Unit)? =
+        when {
+            !canRead -> {
+                {
+                    EmptyState("Contacts stay on this phone. Allow access to see them here.") {
+                        val permission = Manifest.permission.READ_CONTACTS
+                        CgButton("Allow contacts", onClick = { readPermission.launch(permission) })
+                    }
+                }
+            }
+
+            visible.isEmpty() -> {
+                { EmptyState(if (contacts.isEmpty()) "No contacts yet" else "Nothing matches") }
+            }
+
+            else -> {
+                null
+            }
+        }
+
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+        // On a short screen the header leaves no room for the rows, so it scrolls with them, as the first item.
+        val headerScrolls = maxHeight < SHORT_TAB_HEIGHT
+        val headerItems = if (headerScrolls) 1 else 0
+        val activeLetter by remember(rows, headerItems) {
+            derivedStateOf { sectionAt(rows, (listState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)) }
+        }
+
+        fun jumpTo(letter: Char) {
+            val target = jumpTarget(letter, headerIndex) ?: return
+            scope.launch { listState.scrollToItem(target + headerItems) }
+        }
+
+        Column(modifier = Modifier.fillMaxSize()) {
+            if (!headerScrolls) header()
 
             Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
-                when {
-                    !canRead -> {
-                        EmptyState("Contacts stay on this phone. Allow access to see them here.") {
-                            val permission = Manifest.permission.READ_CONTACTS
-                            CgButton("Allow contacts", onClick = { readPermission.launch(permission) })
+                if (blank != null && !headerScrolls) {
+                    blank()
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = 120.dp),
+                    ) {
+                        if (headerScrolls) {
+                            // The end stays clear of the letter scroller, which lies over the list.
+                            item(key = 0) { Column(Modifier.padding(end = SCROLLER_WIDTH - CgGutter)) { header() } }
                         }
-                    }
-
-                    visible.isEmpty() -> {
-                        EmptyState(if (contacts.isEmpty()) "No contacts yet" else "Nothing matches")
-                    }
-
-                    else -> {
-                        LazyColumn(
-                            state = listState,
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(bottom = 120.dp),
-                        ) {
+                        if (blank != null) {
+                            item(key = 1) { blank() }
+                        } else {
                             items(
                                 items = rows,
                                 key = { item ->
@@ -365,7 +396,7 @@ private fun LetterScroller(
             modifier
                 .testTag(LETTER_SCROLLER_TAG)
                 .fillMaxHeight()
-                .width(28.dp)
+                .width(SCROLLER_WIDTH)
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = { offset -> onLetter(letterAt(offset.y, size.height)) })
                 }.pointerInput(Unit) {
@@ -385,6 +416,7 @@ private fun LetterScroller(
             Box(
                 modifier =
                     Modifier
+                        .then(if (on) Modifier.testTag("$ACTIVE_LETTER_TAG$letter") else Modifier)
                         .size(if (on) 6.dp else 4.dp)
                         .clip(CircleShape)
                         .background(if (on) CgTheme.colors.spark else CgTheme.colors.ink3),

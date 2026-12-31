@@ -3,6 +3,7 @@ package com.callguard.ui.screens
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -42,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.callguard.CallGuardApp
 import com.callguard.core.PhoneNumber
 import com.callguard.core.PhoneNumbers
+import com.callguard.ui.call.SHORT_TAB_HEIGHT
 import com.callguard.ui.components.ButtonKind
 import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgDialog
@@ -119,18 +121,19 @@ fun ListsScreen(onBack: () -> Unit = {}) {
             onQuery = { query = it },
         )
     }
-    // At a large font the header leaves no room for the rows, so it scrolls with them.
     val large = isLargeFont()
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // At a large font or on a short screen the header leaves no room for the rows, so it scrolls with them.
+        val headerScrolls = large || maxHeight < SHORT_TAB_HEIGHT
         Column(Modifier.fillMaxSize()) {
-            if (!large) header()
+            if (!headerScrolls) header()
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = CgFabListPadding),
             ) {
                 // An Int key: the rows are keyed by their String, so no sender ID can take it.
-                if (large) item(key = 0) { header() }
+                if (headerScrolls) item(key = 0) { header() }
                 if (visible.isEmpty()) {
                     item { EmptyState("Nothing here") }
                 }
