@@ -30,13 +30,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -101,6 +99,7 @@ import com.callguard.messaging.isDefaultSmsApp
 import com.callguard.messaging.smsCount
 import com.callguard.messaging.threadRows
 import com.callguard.ui.LinkRow
+import com.callguard.ui.call.keyboardLeavesLittleRoom
 import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgIconButton
 import com.callguard.ui.components.CgLabel
@@ -253,8 +252,12 @@ fun ThreadScreen(
     }
 
     val numberLabel = PhoneNumbers.format(target)
+    val littleRoom = keyboardLeavesLittleRoom()
     Column(Modifier.fillMaxSize().background(CgTheme.colors.paper)) {
-        if (selected == null) {
+        if (littleRoom) {
+            // The header gives way to the field and Send. The status bar keeps its place.
+            Spacer(Modifier.statusBarsPadding())
+        } else if (selected == null) {
             ThreadHeader(
                 title = name ?: numberLabel,
                 subtitle = if (name != null) numberLabel else null,
@@ -293,68 +296,72 @@ fun ThreadScreen(
                 },
             )
         }
-        if (canRead) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                contentPadding = PaddingValues(vertical = 8.dp),
-            ) {
-                items(
-                    rows,
-                    key = {
-                        when (it) {
-                            is ThreadRow.Day -> "day-${it.millis}"
-                            is ThreadRow.Text -> "msg-${it.message.id}"
-                        }
-                    },
-                ) { row ->
-                    when (row) {
-                        is ThreadRow.Day -> {
-                            CgLabel(
-                                text = dayLabel(row.millis),
-                                modifier = Modifier.fillMaxWidth().wrapContentWidth().padding(vertical = 6.dp),
-                            )
-                        }
+        // Everything above the compose bar shares what the bar leaves, so the field is never squeezed.
+        Column(Modifier.weight(1f).fillMaxWidth()) {
+            if (canRead) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    contentPadding = PaddingValues(vertical = 8.dp),
+                ) {
+                    items(
+                        rows,
+                        key = {
+                            when (it) {
+                                is ThreadRow.Day -> "day-${it.millis}"
+                                is ThreadRow.Text -> "msg-${it.message.id}"
+                            }
+                        },
+                    ) { row ->
+                        when (row) {
+                            is ThreadRow.Day -> {
+                                CgLabel(
+                                    text = dayLabel(row.millis),
+                                    modifier = Modifier.fillMaxWidth().wrapContentWidth().padding(vertical = 6.dp),
+                                )
+                            }
 
-                        is ThreadRow.Text -> {
-                            Bubble(
-                                message = row.message,
-                                isSelected = selected?.id == row.message.id,
-                                onLongPress = { selectedId = row.message.id },
-                            )
+                            is ThreadRow.Text -> {
+                                Bubble(
+                                    message = row.message,
+                                    isSelected = selected?.id == row.message.id,
+                                    onLongPress = { selectedId = row.message.id },
+                                )
+                            }
                         }
                     }
                 }
+            } else {
+                Column(
+                    Modifier.weight(1f).fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Text(
+                        text = "Read SMS permission needed",
+                        style = CgTheme.type.small,
+                        color = CgTheme.colors.ink2,
+                        textAlign = TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    CgButton(
+                        text = "Grant Read SMS",
+                        onClick = { permissions.launch(arrayOf(Manifest.permission.READ_SMS)) },
+                    )
+                }
             }
-        } else {
-            Column(
-                Modifier.weight(1f).fillMaxWidth().padding(20.dp),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            if (sendFailed) {
                 Text(
-                    text = "Read SMS permission needed",
+                    text = "Send failed · check SMS permission",
                     style = CgTheme.type.small,
-                    color = CgTheme.colors.ink2,
-                    textAlign = TextAlign.Center,
-                )
-                Spacer(Modifier.height(16.dp))
-                CgButton(
-                    text = "Grant Read SMS",
-                    onClick = { permissions.launch(arrayOf(Manifest.permission.READ_SMS)) },
+                    color = CgTheme.colors.danger,
+                    modifier = Modifier.padding(horizontal = 20.dp),
                 )
             }
-        }
-        if (sendFailed) {
-            Text(
-                text = "Send failed · check SMS permission",
-                style = CgTheme.type.small,
-                color = CgTheme.colors.danger,
-                modifier = Modifier.padding(horizontal = 20.dp),
-            )
         }
         ComposeBar(
             draft = draft,
+            littleRoom = littleRoom,
             onDraftChange = { draft = it },
             onSend = { send() },
         )
@@ -538,19 +545,15 @@ private fun StatusLine(message: ThreadMessage) {
 @Composable
 private fun ComposeBar(
     draft: String,
+    littleRoom: Boolean,
     onDraftChange: (String) -> Unit,
     onSend: () -> Unit,
 ) {
     val colors = CgTheme.colors
     val count = remember(draft) { smsCount(draft) }
-    // The window does not resize for the keyboard (edge-to-edge, adjustNothing in the manifest), so this bar lifts itself
-    // above the keyboard. It is the only place the IME inset is applied.
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars)),
-    ) {
-        if (draft.isNotEmpty()) {
+    // AppNav keeps this bar above the keyboard, which takes the navigation bar's place.
+    Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars)) {
+        if (draft.isNotEmpty() && !littleRoom) {
             Text(
                 text = counterLabel(count),
                 style = CgTheme.type.time,
@@ -562,7 +565,12 @@ private fun ComposeBar(
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 12.dp),
+                .padding(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = if (littleRoom) 4.dp else 8.dp,
+                    bottom = if (littleRoom) 4.dp else 12.dp,
+                ),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {

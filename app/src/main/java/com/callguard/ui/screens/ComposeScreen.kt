@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -39,6 +38,8 @@ import com.callguard.core.PhoneNumber
 import com.callguard.messaging.ContactSuggestion
 import com.callguard.messaging.directAddress
 import com.callguard.messaging.searchContacts
+import com.callguard.ui.call.fieldGivesWay
+import com.callguard.ui.call.keyboardLeavesLittleRoom
 import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgGutter
 import com.callguard.ui.components.CgIconButton
@@ -53,6 +54,9 @@ import com.callguard.ui.initialsOf
 import com.callguard.ui.theme.CgTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/** The height of the To field and the space under it. */
+private val FIELD_BLOCK = 64.dp
 
 /**
  * A new message. Type a name or number in the To field: contacts that match appear below, and a typed number can be
@@ -83,14 +87,23 @@ fun ComposeScreen(
         (direct ?: suggestions.firstOrNull()?.number)?.let { onOpenThread(it.e164) }
     }
 
-    // The keyboard is applied once, here, to the whole screen: the contact list stays above it.
-    Column(Modifier.fillMaxSize().imePadding().background(CgTheme.colors.paper)) {
-        TopBar(
-            title = "New Message",
-            modifier = Modifier.statusBarsPadding(),
-            navigation = { CgIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
-        )
-        CgLabel("To", Modifier.padding(start = CgGutter, top = 8.dp, bottom = 6.dp))
+    val littleRoom = keyboardLeavesLittleRoom()
+
+    Column(
+        Modifier
+            .fillMaxSize()
+            .background(CgTheme.colors.paper)
+            .statusBarsPadding()
+            .then(if (littleRoom) Modifier.fieldGivesWay(FIELD_BLOCK) else Modifier),
+    ) {
+        // With little room the header gives way to the field, and the field to the contacts.
+        if (!littleRoom) {
+            TopBar(
+                title = "New Message",
+                navigation = { CgIconButton(Icons.AutoMirrored.Filled.ArrowBack, "Back", onBack) },
+            )
+            CgLabel("To", Modifier.padding(start = CgGutter, top = 8.dp, bottom = 6.dp))
+        }
         SearchField(
             value = query,
             onValueChange = { query = it },

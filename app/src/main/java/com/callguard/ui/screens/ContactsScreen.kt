@@ -65,6 +65,8 @@ import com.callguard.contacts.sectionOf
 import com.callguard.contacts.setStarred
 import com.callguard.identity.hasReadContacts
 import com.callguard.ui.call.SHORT_TAB_HEIGHT
+import com.callguard.ui.call.headerScrollsWithRows
+import com.callguard.ui.call.keyboardLeavesLittleRoom
 import com.callguard.ui.components.ActionSheet
 import com.callguard.ui.components.CgButton
 import com.callguard.ui.components.CgChip
@@ -206,7 +208,8 @@ fun ContactsScreen(
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         // On a short screen the header leaves no room for the rows, so it scrolls with them, as the first item.
-        val headerScrolls = maxHeight < SHORT_TAB_HEIGHT
+        val headerScrolls = headerScrollsWithRows(maxHeight < SHORT_TAB_HEIGHT)
+        val littleRoom = keyboardLeavesLittleRoom()
         val headerItems = if (headerScrolls) 1 else 0
         val activeLetter by remember(rows, headerItems) {
             derivedStateOf { sectionAt(rows, (listState.firstVisibleItemIndex - headerItems).coerceAtLeast(0)) }
@@ -264,7 +267,7 @@ fun ContactsScreen(
                         }
                     }
                 }
-                if (canRead && visible.isNotEmpty()) {
+                if (canRead && visible.isNotEmpty() && !littleRoom) {
                     LetterScroller(
                         active = activeLetter,
                         onLetter = { jumpTo(it) },
