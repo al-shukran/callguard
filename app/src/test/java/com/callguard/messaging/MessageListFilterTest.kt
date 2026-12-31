@@ -117,19 +117,19 @@ class MessageListFilterTest {
     }
 
     @Test
-    fun kindLabelNamesEveryKindInShortCaps() {
+    fun kindLabelNamesEveryKindInShortWords() {
         val labels = SmsKind.entries.associateWith { kindLabel(it) }
 
         assertEquals(
             mapOf(
                 SmsKind.OTP to "OTP",
-                SmsKind.FINANCE to "BANKS",
-                SmsKind.GOVERNMENT to "GOVERNMENT",
-                SmsKind.TRANSACTIONAL to "SERVICE",
-                SmsKind.DELIVERY to "DELIVERY",
-                SmsKind.PERSONAL to "PERSONAL",
-                SmsKind.PROMOTIONAL to "PROMOTIONS",
-                SmsKind.SCAM to "SCAM",
+                SmsKind.FINANCE to "Banks",
+                SmsKind.GOVERNMENT to "Government",
+                SmsKind.TRANSACTIONAL to "Service",
+                SmsKind.DELIVERY to "Delivery",
+                SmsKind.PERSONAL to "Personal",
+                SmsKind.PROMOTIONAL to "Promotions",
+                SmsKind.SCAM to "Scam",
             ),
             labels,
         )
@@ -137,12 +137,12 @@ class MessageListFilterTest {
 
     @Test
     fun spamTabCaptionShowsTheKindAndTheRoundedScore() {
-        assertEquals("PROMOTIONS · 72", verdictCaption(verdict(0.72, SmsKind.PROMOTIONAL), withScore = true))
+        assertEquals("Promotions · 72", verdictCaption(verdict(0.72, SmsKind.PROMOTIONAL), withScore = true))
         assertEquals("OTP · 60", verdictCaption(verdict(0.6, SmsKind.OTP), withScore = true))
     }
 
     @Test
     fun inboxCaptionShowsTheKindOnly() {
-        assertEquals("BANKS", verdictCaption(verdict(0.72, SmsKind.FINANCE), withScore = false))
+        assertEquals("Banks", verdictCaption(verdict(0.72, SmsKind.FINANCE), withScore = false))
     }
 }
